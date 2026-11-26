@@ -508,7 +508,7 @@ mod.init_breed_anim_db = function(unit, breed, breed_name)
 			if Unit.has_animation_event(unit, event_name) then
 				id = Unit.animation_event(unit, event_name)
 			end
-			
+
 			if id and id >= 0 then
 				db.name_to_id[event_name] = id
 				db.id_to_name[id] = event_name

@@ -68,12 +68,7 @@ local function set_pending(value)
 end
 
 local function can_get(kind, name)
-	if
-		not name
-		or name == ""
-		or type(Application) ~= "table"
-		or type(Application.can_get_resource) ~= "function"
-	then
+	if not name or name == "" or type(Application) ~= "table" or type(Application.can_get_resource) ~= "function" then
 		return false
 	end
 
@@ -101,9 +96,7 @@ local function get_deps()
 		VisualLoadoutCustomization = require(
 			"scripts/extension_systems/visual_loadout/utilities/visual_loadout_customization"
 		),
-		VisualLoadoutLodGroup = require(
-			"scripts/extension_systems/visual_loadout/utilities/visual_loadout_lod_group"
-		),
+		VisualLoadoutLodGroup = require("scripts/extension_systems/visual_loadout/utilities/visual_loadout_lod_group"),
 		ItemPackage = require("scripts/foundation/managers/package/utilities/item_package"),
 		MasterItems = require("scripts/backend/master_items"),
 		Items = require("scripts/utilities/items"),
@@ -329,7 +322,14 @@ function P3D.new(view)
 		return nil, "viewport: spawner has no create_viewport"
 	end
 
-	ws:create_viewport(nil, self.viewport_name, VIEWPORT_TYPE, 1, SHADING_ENVIRONMENT, callback(self, "_shading_callback"))
+	ws:create_viewport(
+		nil,
+		self.viewport_name,
+		VIEWPORT_TYPE,
+		1,
+		SHADING_ENVIRONMENT,
+		callback(self, "_shading_callback")
+	)
 
 	if type(ws._set_fov) == "function" then
 		ws:_set_fov(CAMERA_FOV)
@@ -747,15 +747,17 @@ function P3D:_request_packages()
 		end
 	end
 
-	crumb(string.format(
-		"%s: %d packages requested, %d reused, %d waiting, %d without package, %d held",
-		self.breed_name,
-		requested,
-		#names - requested - skipped,
-		#wait,
-		skipped,
-		self:_held_count()
-	))
+	crumb(
+		string.format(
+			"%s: %d packages requested, %d reused, %d waiting, %d without package, %d held",
+			self.breed_name,
+			requested,
+			#names - requested - skipped,
+			#wait,
+			skipped,
+			self:_held_count()
+		)
+	)
 
 	return true
 end
@@ -1027,12 +1029,20 @@ function P3D:set_rect(x, y, w, h, aspect)
 	if not self._rect_logged and RESOLUTION_LOOKUP then
 		self._rect_logged = true
 
-		crumb(string.format("viewport %.3f %.3f %.3f %.3f -> %dx%d of %dx%d (scale %s)",
-			x or 0, y or 0, w or 0, h or 0,
-			math.floor((w or 0) * (RESOLUTION_LOOKUP.width or 0) + 0.5),
-			math.floor((h or 0) * (RESOLUTION_LOOKUP.height or 0) + 0.5),
-			RESOLUTION_LOOKUP.width or 0, RESOLUTION_LOOKUP.height or 0,
-			tostring(RESOLUTION_LOOKUP.scale)))
+		crumb(
+			string.format(
+				"viewport %.3f %.3f %.3f %.3f -> %dx%d of %dx%d (scale %s)",
+				x or 0,
+				y or 0,
+				w or 0,
+				h or 0,
+				math.floor((w or 0) * (RESOLUTION_LOOKUP.width or 0) + 0.5),
+				math.floor((h or 0) * (RESOLUTION_LOOKUP.height or 0) + 0.5),
+				RESOLUTION_LOOKUP.width or 0,
+				RESOLUTION_LOOKUP.height or 0,
+				tostring(RESOLUTION_LOOKUP.scale)
+			)
+		)
 	end
 
 	if self._state == "ready" then
@@ -1069,9 +1079,11 @@ function P3D:_force_highest_lod()
 	local groups, objects_pinned, bare = 0, 0, 0
 	local world = self.ws and self.ws:world()
 	local group_select = LODGroup and type(LODGroup.set_static_select) == "function" and LODGroup.set_static_select
-	local group_bv = LODGroup and type(LODGroup.compile_time_bounding_volume) == "function"
+	local group_bv = LODGroup
+		and type(LODGroup.compile_time_bounding_volume) == "function"
 		and LODGroup.compile_time_bounding_volume
-	local group_override = LODGroup and type(LODGroup.override_bounding_volume) == "function"
+	local group_override = LODGroup
+		and type(LODGroup.override_bounding_volume) == "function"
 		and LODGroup.override_bounding_volume
 	local object_select = LODObject and type(LODObject.set_static_select) == "function" and LODObject.set_static_select
 
@@ -1110,10 +1122,15 @@ function P3D:_force_highest_lod()
 	end
 
 	if self._settle == LOD_SETTLE_FRAMES then
-		crumb(string.format("lod %d units: %d groups, %d objects, %d without lod",
-			#units, groups, objects_pinned, bare))
-		crumb("world blur " .. tostring(world and World.get_data(world, "fullscreen_blur"))
-			.. ", texture_quality " .. tostring(GameParameters.texture_quality))
+		crumb(
+			string.format("lod %d units: %d groups, %d objects, %d without lod", #units, groups, objects_pinned, bare)
+		)
+		crumb(
+			"world blur "
+				.. tostring(world and World.get_data(world, "fullscreen_blur"))
+				.. ", texture_quality "
+				.. tostring(GameParameters.texture_quality)
+		)
 	end
 end
 
@@ -1373,8 +1390,14 @@ function P3D:_stream_done(timeout)
 	self._state = "ready"
 	self._frames = 0
 
-	crumb(string.format("%s after %.1fs (%s)", timeout and "stream gave up" or "stream complete",
-		elapsed, tostring(self.breed and self.breed.name)))
+	crumb(
+		string.format(
+			"%s after %.1fs (%s)",
+			timeout and "stream gave up" or "stream complete",
+			elapsed,
+			tostring(self.breed and self.breed.name)
+		)
+	)
 
 	if self._ol_on then
 		self._ol_applied = nil

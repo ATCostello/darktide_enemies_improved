@@ -122,7 +122,12 @@ end
 mod.add_outline = function(unit, outline, outline_system)
 	if unit and outline and outline_system and Unit.alive(unit) then
 		outline_system:add_outline(unit, outline)
-		if outline == "psyker_marked_target" or outline == "enemies_improved_alert" or outline == "enemies_improved_staggered" or string.find(outline, "psyker") then
+		if
+			outline == "psyker_marked_target"
+			or outline == "enemies_improved_alert"
+			or outline == "enemies_improved_staggered"
+			or string.find(outline, "psyker")
+		then
 			local ext = outline_system._unit_extension_data and outline_system._unit_extension_data[unit]
 			if ext and ext.outlines then
 				for i = 1, #ext.outlines do
@@ -142,7 +147,12 @@ mod.add_outline = function(unit, outline, outline_system)
 
 									if slot_unit and Unit_alive(slot_unit) then
 										for ii = 1, #o.material_layers do
-											Unit_set_vector3_for_material(slot_unit, o.material_layers[ii], "outline_color", color)
+											Unit_set_vector3_for_material(
+												slot_unit,
+												o.material_layers[ii],
+												"outline_color",
+												color
+											)
 										end
 									end
 								end
@@ -463,12 +473,7 @@ mod.has_line_of_sight = function(player_unit, enemy_unit, physics_world, player_
 		return false
 	end
 
-	return _los_raycast_hits_enemy(
-		physics_world,
-		player_pos,
-		Unit_world_position(enemy_unit, spine_node),
-		enemy_unit
-	)
+	return _los_raycast_hits_enemy(physics_world, player_pos, Unit_world_position(enemy_unit, spine_node), enemy_unit)
 end
 
 mod.get_camera_forward = function()

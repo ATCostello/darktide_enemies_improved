@@ -828,10 +828,8 @@ mod._on_setting_changed_impl = function(setting_id)
 	local reset_setting_id_individual = reset_string_individual
 
 	if selected_enemy_individual then
-		reset_setting_id_individual = reset_string_individual:gsub(
-			"_individual_",
-			"_" .. selected_enemy_individual .. "_"
-		)
+		reset_setting_id_individual =
+			reset_string_individual:gsub("_individual_", "_" .. selected_enemy_individual .. "_")
 	end
 
 	if setting_id == "healthbar_colour_preset" then

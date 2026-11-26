@@ -336,7 +336,6 @@ for i = 1, L.CHIPS do
 	widget_definitions["chip_" .. i] = button_widget("chip_" .. i, 0, -328, 100, 30, 14, true)
 end
 
-
 local function text_input_widget(id, x, y, w, h)
 	local passes = TextInputUtils and TextInputUtils.clone_simple_input_field() or {}
 	if #passes == 0 then
@@ -367,7 +366,7 @@ local function text_input_widget(id, x, y, w, h)
 				pass.style.vertical_alignment = "top"
 				pass.style.offset = { 0, h - 2, 0 }
 			elseif sid == "limit_text" then
-				pass.visibility_function = function (content)
+				pass.visibility_function = function(content)
 					return content.max_length and content.show_length_limit
 				end
 			end
@@ -385,7 +384,7 @@ local function text_input_widget(id, x, y, w, h)
 			end
 
 			if sid == "focused" then
-				pass.visibility_function = function (content)
+				pass.visibility_function = function(content)
 					local hotspot = content.input_hotspot
 					return not content.disabled and (hotspot and (hotspot.is_focused or hotspot.is_selected))
 				end
@@ -395,7 +394,7 @@ local function text_input_widget(id, x, y, w, h)
 
 	passes[#passes + 1] = {
 		pass_type = "logic",
-		value = function (pass_, renderer_, style_, content)
+		value = function(pass_, renderer_, style_, content)
 			local hotspot = content.hotspot
 			local input_hotspot = content.input_hotspot
 

@@ -2001,7 +2001,12 @@ end
 
 View.cb_close = function(self)
 	local ui = Managers and Managers.ui
-	if ui and type(ui.view_active) == "function" and ui:view_active(self.view_name) and type(ui.close_view) == "function" then
+	if
+		ui
+		and type(ui.view_active) == "function"
+		and ui:view_active(self.view_name)
+		and type(ui.close_view) == "function"
+	then
 		ui:close_view(self.view_name)
 	end
 end
