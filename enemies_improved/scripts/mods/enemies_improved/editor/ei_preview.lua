@@ -10,12 +10,12 @@ local BreedQueries = require("scripts/utilities/breed_queries")
 local P3D
 
 do
-	local ok, res = pcall(mod.io_dofile, mod, "enemies_improved/scripts/mods/enemies_improved/editor/ei_preview_3d")
+	local res = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/editor/ei_preview_3d")
 
-	if ok and type(res) == "table" then
+	if type(res) == "table" then
 		P3D = res
 	else
-		mod:error("[ei_preview] 3D module failed to load: %s", tostring(res))
+		mod:error("[ei_preview] 3D module missing or invalid")
 	end
 end
 
@@ -79,9 +79,11 @@ local COLOR_SUB = { 255, 150, 154, 160 }
 -----------------------------------------------------------------------
 
 local function can_get(kind, name)
-	local ok, res = pcall(Application.can_get_resource, kind, name)
+	if not name or name == "" or type(Application) ~= "table" or type(Application.can_get_resource) ~= "function" then
+		return false
+	end
 
-	return (ok and res) and true or false
+	return Application.can_get_resource(kind, name) and true or false
 end
 
 local function log_once(self, where, err)
@@ -99,18 +101,18 @@ local function localized(key)
 		return nil
 	end
 
-	if mod.custom_localize then
-		local ok, res = pcall(mod.custom_localize, key)
+	if type(mod.custom_localize) == "function" then
+		local res = mod.custom_localize(key)
 
-		if ok and type(res) == "string" and res ~= "" and res:sub(1, 1) ~= "<" then
+		if type(res) == "string" and res ~= "" and res:sub(1, 1) ~= "<" then
 			return res
 		end
 	end
 
-	if Localize then
-		local ok, res = pcall(Localize, key)
+	if type(Localize) == "function" then
+		local res = Localize(key)
 
-		if ok and type(res) == "string" and res ~= "" and res:sub(1, 1) ~= "<" then
+		if type(res) == "string" and res ~= "" and res:sub(1, 1) ~= "<" then
 			return res
 		end
 	end
@@ -155,9 +157,9 @@ local buff_templates
 
 local function buff_template_of(name)
 	if buff_templates == nil then
-		local ok, res = pcall(require, "scripts/settings/buff/buff_templates")
+		local res = require("scripts/settings/buff/buff_templates")
 
-		buff_templates = ok and type(res) == "table" and res or false
+		buff_templates = type(res) == "table" and res or false
 	end
 
 	return buff_templates and buff_templates[name] or nil
@@ -219,18 +221,14 @@ function Preview.new(view, opts)
 
 	self.flags.threed = mod:get("ei_preview_3d_enabled") ~= false
 
-	if P3D then
-		local ok, pending = pcall(P3D.pending)
+	if P3D and type(P3D.pending) == "function" and type(P3D.trip_guard) == "function" and P3D.pending() then
+		local name, disabled_all = P3D.trip_guard()
 
-		if ok and pending then
-			local name, disabled_all = P3D.trip_guard()
-
-			if disabled_all then
-				self.flags.threed = false
-				self._guard_msg = "3D preview disabled: the last attempt ("
-					.. tostring(name)
-					.. ") did not finish. Toggle 3D to retry."
-			end
+		if disabled_all then
+			self.flags.threed = false
+			self._guard_msg = "3D preview disabled: the last attempt ("
+				.. tostring(name)
+				.. ") did not finish. Toggle 3D to retry."
 		end
 	end
 
@@ -242,11 +240,7 @@ function Preview.new(view, opts)
 
 	self:_create_overlay()
 
-	local ok, err = pcall(self._apply_subject, self)
-
-	if not ok then
-		log_once(self, "subject", err)
-	end
+	self:_apply_subject()
 
 	return self
 end
@@ -269,18 +263,19 @@ function Preview:_create_overlay()
 		renderer_name = "ei_preview_overlay_renderer_" .. overlay_counter,
 	}
 
-	local ok, err = pcall(function()
-		ov.world = ui:create_world(ov.world_name, OVERLAY_LAYER, "ui", view.view_name)
+	ov.world = ui:create_world(ov.world_name, OVERLAY_LAYER, "ui", view.view_name)
+
+	if ov.world then
 		ov.viewport = ui:create_viewport(ov.world, ov.viewport_name, "overlay", 1)
 		ov.renderer = ui:create_renderer(ov.renderer_name, ov.world)
-	end)
+	end
 
-	if ok and ov.renderer then
+	if ov.renderer then
 		self._ov = ov
 		self._renderer = ov.renderer
 	else
 		self:_destroy_overlay(ov)
-		log_once(self, "overlay", err)
+		log_once(self, "overlay", "creation failed")
 	end
 end
 
@@ -294,16 +289,16 @@ function Preview:_destroy_overlay(ov)
 	local ui = Managers and Managers.ui
 
 	if ui then
-		if ov.renderer then
-			pcall(ui.destroy_renderer, ui, ov.renderer_name)
+		if ov.renderer and ui._renderers and ui._renderers[ov.renderer_name] then
+			ui:destroy_renderer(ov.renderer_name)
 		end
 
-		if ov.viewport then
-			pcall(ScriptWorld.destroy_viewport, ov.world, ov.viewport_name)
+		if ov.viewport and ov.world and type(ScriptWorld.destroy_viewport) == "function" then
+			ScriptWorld.destroy_viewport(ov.world, ov.viewport_name)
 		end
 
-		if ov.world then
-			pcall(ui.destroy_world, ui, ov.world)
+		if ov.world and type(ui.destroy_world) == "function" then
+			ui:destroy_world(ov.world)
 		end
 	end
 
@@ -317,7 +312,9 @@ function Preview:_destroy_widget()
 	local widget = self._widget
 
 	if widget then
-		pcall(UIWidget.destroy, self._wrenderer, widget)
+		if type(UIWidget.destroy) == "function" then
+			UIWidget.destroy(self._wrenderer, widget)
+		end
 
 		self._widget = nil
 	end
@@ -333,7 +330,11 @@ function Preview:destroy()
 	self:_destroy_widget()
 
 	if self._p3d then
-		pcall(self._p3d.destroy, self._p3d)
+		local p3d = self._p3d
+
+		if type(p3d.destroy) == "function" then
+			p3d:destroy()
+		end
 
 		self._p3d = nil
 	end
@@ -358,11 +359,7 @@ function Preview:set_subject(subject)
 
 	self.breed_name = name
 
-	local ok, err = pcall(self._apply_subject, self)
-
-	if not ok then
-		log_once(self, "subject", err)
-	end
+	self:_apply_subject()
 end
 
 function Preview:set_flags(flags)
@@ -401,8 +398,8 @@ function Preview:set_flags(flags)
 			self._guard_msg = nil
 			self._need_sync = true
 
-			if want and P3D and P3D.clear_blocked then
-				pcall(P3D.clear_blocked)
+			if want and P3D and type(P3D.clear_blocked) == "function" then
+				P3D.clear_blocked()
 			end
 		end
 	end
@@ -413,32 +410,36 @@ end
 function Preview:_refresh_resolve()
 	local name = self.breed_name
 	local S = mod.settings_api
-	local fs = mod.frame_settings
+	local fs = mod.frame_settings or {}
 	local res
 
-	if S and S.resolve then
-		local ok, r = pcall(S.resolve, name)
-
-		if ok then
-			res = r
-		else
-			log_once(self, "resolve", r)
-		end
+	if S and type(S.resolve) == "function" then
+		res = S.resolve(name)
 	end
 
-	self._res = res or default_resolve(fs, name, self._type)
+	if type(res) ~= "table" then
+		res = default_resolve(fs, name, self._type)
+	else
+		res.outline = res.outline or { on = false, source = "off" }
+		res.bar = res.bar or { visible = fs.healthbar_enable ~= false, y = fs.hb_y_offset or 0 }
+		res.icon = res.icon or { on = true }
+		res.debuffs = res.debuffs
+			or {
+				on = fs.debuff_enable ~= false,
+				on_body = fs.debuff_show_on_body and true or false,
+			}
+		res.marker = res.marker or { on = fs.markers_enable and true or false }
+	end
+
+	self._res = res
 
 	local tag
 
-	if S and S.get_colour then
-		local ok, c = pcall(S.get_colour, "outline_tagged_colour")
-
-		if ok then
-			tag = c
-		end
+	if S and type(S.get_colour) == "function" then
+		tag = S.get_colour("outline_tagged_colour")
 	end
 
-	self._tag_rgb = tag or { 255, 255, 1, 0 }
+	self._tag_rgb = type(tag) == "table" and tag or { 255, 255, 1, 0 }
 end
 
 function Preview:_apply_subject()
@@ -447,16 +448,12 @@ function Preview:_apply_subject()
 	local S = mod.settings_api
 	local breed_type
 
-	if S and S.type_of then
-		local ok, res = pcall(S.type_of, name)
-
-		breed_type = ok and res or nil
+	if S and type(S.type_of) == "function" then
+		breed_type = S.type_of(name)
 	end
 
-	if not breed_type and breed and mod.find_breed_category_by_tags then
-		local ok, res = pcall(mod.find_breed_category_by_tags, breed.tags, breed.name)
-
-		breed_type = ok and res or nil
+	if not breed_type and breed and type(mod.find_breed_category_by_tags) == "function" then
+		breed_type = mod.find_breed_category_by_tags(breed.tags, breed.name)
 	end
 
 	self._breed = breed
@@ -489,17 +486,11 @@ function Preview:settings_changed()
 		return
 	end
 
-	local ok, err = pcall(function()
-		self:_refresh_resolve()
-		self:_rebuild_widget(true)
+	self:_refresh_resolve()
+	self:_rebuild_widget(true)
 
-		if self._widget and not self._widget_err then
-			self:_tick_widget(0, self._t or 0)
-		end
-	end)
-
-	if not ok then
-		log_once(self, "settings_changed", err)
+	if self._widget then
+		self:_tick_widget(0, self._t or 0)
 	end
 
 	self._layout_dirty = true
@@ -588,13 +579,21 @@ local function template_api()
 	local tpl = mod.ei_template
 	local sub = tpl and tpl.sub
 
-	if not (tpl and tpl.create_widget_defintion and sub) then
+	if not (tpl and type(tpl.create_widget_defintion) == "function" and sub) then
 		return nil, "ei_template"
 	end
 
 	local HB, MK, DB = sub.healthbar, sub.markers, sub.debuffs
 
-	if not (HB and HB.apply_breed_style and HB.apply_state and HB.push_damage_number and HB.bar_settings) then
+	if
+		not (
+			HB
+			and type(HB.apply_breed_style) == "function"
+			and type(HB.apply_state) == "function"
+			and type(HB.push_damage_number) == "function"
+			and type(HB.bar_settings) == "table"
+		)
+	then
 		return nil, "healthbar template"
 	end
 
@@ -607,8 +606,6 @@ function Preview:_rebuild_widget(keep)
 	self:_destroy_widget()
 
 	self._note = nil
-	self._widget_err = nil
-	self._draw_err = nil
 
 	local breed = self._breed
 
@@ -626,14 +623,12 @@ function Preview:_rebuild_widget(keep)
 		return
 	end
 
-	local ok, err = pcall(self._build_widget, self, api, old)
-
-	if not ok then
+	if self:_build_widget(api, old) == false then
 		self:_destroy_widget()
 
 		self._note = "Preview error (see log)"
 
-		log_once(self, "build", err)
+		log_once(self, "build", "bad widget definition")
 	end
 end
 
@@ -641,15 +636,20 @@ function Preview:_build_widget(api, old)
 	local tpl, HB, MK, DB = api.tpl, api.HB, api.MK, api.DB
 	local breed = self._breed
 
-	if MK and MK.refresh_sizes then
+	if MK and type(MK.refresh_sizes) == "function" then
 		MK.refresh_sizes()
 	end
 
-	if DB and DB.refresh_layout then
+	if DB and type(DB.refresh_layout) == "function" then
 		DB.refresh_layout()
 	end
 
 	local def = tpl.create_widget_defintion(tpl, self.anchor_id)
+
+	if type(def) ~= "table" or type(def.content) ~= "table" then
+		return false
+	end
+
 	local widget = UIWidget.init("ei_preview", def)
 	local content = widget.content
 
@@ -689,23 +689,31 @@ function Preview:_build_widget(api, old)
 		end
 	end
 
-	if old and self._bar then
+	if old and type(old.content) == "table" and self._bar then
 		self:_restore_scenario(widget, old)
 	else
 		self:_reset_scenario()
 	end
+
+	return true
 end
 
 -----------------------------------------------------------------------
 -- Scenario
 -----------------------------------------------------------------------
 function Preview:_restore_scenario(widget, old)
-	local c, oc = widget.content, old.content
-	local fs = mod.frame_settings
+	local c = widget.content
+	local oc = old and old.content
+
+	if type(oc) ~= "table" then
+		return
+	end
+
+	local fs = mod.frame_settings or {}
 	local HB = self._HB
 	local t = self._t or 0
 	local loop_t = self._loop_t
-	local max = self._max_hp
+	local max = self._max_hp or 1
 	local window = fs.damage_number_duration or 2
 
 	for i = 1, #CARRY_KEYS do
@@ -718,7 +726,7 @@ function Preview:_restore_scenario(widget, old)
 		local ev = EVENTS[i]
 		local age = loop_t - ev.at
 
-		if age <= window then
+		if age <= window and HB and type(HB.push_damage_number) == "function" then
 			HB.push_damage_number(
 				widget,
 				math_floor(ev.frac * max),
@@ -819,7 +827,7 @@ end
 function Preview:_hit(ev, t)
 	local widget = self._widget
 	local c = widget.content
-	local max = self._max_hp
+	local max = self._max_hp or 1
 	local damage = math_floor(ev.frac * max)
 	local rest = damage
 
@@ -841,7 +849,11 @@ function Preview:_hit(ev, t)
 	c._last_health_max = max
 	c._last_damage_value = damage
 
-	self._HB.push_damage_number(widget, damage, t, ev.crit or false, ev.weak or false, ev.dot or false, max)
+	local HB = self._HB
+
+	if HB and type(HB.push_damage_number) == "function" then
+		HB.push_damage_number(widget, damage, t, ev.crit or false, ev.weak or false, ev.dot or false, max)
+	end
 end
 
 function Preview:_outline_colour(fs)
@@ -868,7 +880,7 @@ function Preview:_outline_colour(fs)
 
 	local stagger_enabled
 
-	if mod.is_horde_group(self._type) then
+	if type(mod.is_horde_group) == "function" and mod.is_horde_group(self._type) then
 		stagger_enabled = fs.outline_stagger_horde_enable
 	else
 		stagger_enabled = fs.outline_stagger_enable
@@ -917,7 +929,7 @@ function Preview:_tick_outline(fs)
 
 		local p3d = self._p3d
 
-		if p3d then
+		if p3d and type(p3d.set_outline) == "function" then
 			p3d:set_outline(r, g, b)
 		end
 	end
@@ -984,11 +996,13 @@ local function fill_worn_rows(rows, count, worn, skip_stagger)
 end
 
 function Preview:_apply_widget_state(fs, dt, t)
+	fs = fs or mod.frame_settings or {}
+
 	local widget, HB, MK, DB = self._widget, self._HB, self._MK, self._DB
 	local c = widget.content
 	local style = widget.style
 	local flags = self.flags
-	local res = self._res
+	local res = self._res or default_resolve(fs, self.breed_name, self._type)
 	local time = self._time
 
 	local alert_on = flags.alert and pulse_on(time, fs.specials_flash, fs.special_attack_pulse_speed)
@@ -996,7 +1010,7 @@ function Preview:_apply_widget_state(fs, dt, t)
 	local debuffs_on = res.debuffs.on and true or false
 	local n = 0
 
-	if debuffs_on and mod.collect_debuffs and DB and DB.layout_rows then
+	if debuffs_on and type(mod.collect_debuffs) == "function" and DB and type(DB.layout_rows) == "function" then
 		local act = self._buff_list
 		local buffs = self._buffs
 		local lt = self._loop_t
@@ -1053,7 +1067,9 @@ function Preview:_apply_widget_state(fs, dt, t)
 
 		self._nact = n
 
-		mod.collect_debuffs(widget, act, nil, nil, false)
+		if type(mod.collect_debuffs) == "function" then
+			mod.collect_debuffs(widget, act, nil, nil, false)
+		end
 
 		if flags.stagger and fs.debuff_stagger_enable and fs.debuff_utility_enable then
 			local count = (widget._active_count or 0) + 1
@@ -1077,7 +1093,7 @@ function Preview:_apply_widget_state(fs, dt, t)
 
 			widget._active_count = count
 		end
-	elseif DB and DB.layout_rows then
+	elseif DB and type(DB.layout_rows) == "function" then
 		if self._nact > 0 then
 			local act = self._buff_list
 
@@ -1112,7 +1128,7 @@ function Preview:_apply_widget_state(fs, dt, t)
 		end
 	end
 
-	if DB and DB.layout_rows and (debuffs_on or (worn and #worn > 0)) then
+	if DB and type(DB.layout_rows) == "function" and (debuffs_on or (worn and #worn > 0)) then
 		local ctx = self._ctx
 
 		ctx.breed = self._breed
@@ -1123,7 +1139,9 @@ function Preview:_apply_widget_state(fs, dt, t)
 		DB.layout_rows(widget, 1, dt, ctx)
 	end
 
-	HB.apply_state(widget, 1, dt, t, alert_on and true or false)
+	if HB and type(HB.apply_state) == "function" then
+		HB.apply_state(widget, 1, dt, t, alert_on and true or false)
+	end
 
 	local bar_visible = fs.healthbar_enable and res.bar.visible and true or false
 
@@ -1161,12 +1179,12 @@ function Preview:_apply_widget_state(fs, dt, t)
 		end
 	end
 
-	if MK and MK.apply_state then
+	if MK and type(MK.apply_state) == "function" then
 		local alert_marker = alert_on and fs.marker_specials_enable and true or false
 
 		MK.apply_state(widget, style.current_health.color, alert_marker and fs.outline_specials_colour or nil, 1)
 
-		if MK.health_glyph then
+		if type(MK.health_glyph) == "function" then
 			c.marker_health = MK.health_glyph(c.health_fraction or 1) or c.marker_health
 		end
 
@@ -1186,7 +1204,7 @@ function Preview:_tick_widget(dt, t)
 		return
 	end
 
-	local fs = mod.frame_settings
+	local fs = mod.frame_settings or {}
 	local c = widget.content
 	local flags = self.flags
 
@@ -1220,7 +1238,12 @@ function Preview:_tick_widget(dt, t)
 		end
 	end
 
-	local max = self._max_hp
+	local max = self._max_hp or 1
+
+	if not (max > 0) then
+		return
+	end
+
 	local percent = self._hp / max
 
 	c.health_current = self._hp
@@ -1265,14 +1288,15 @@ end
 
 function Preview:_sync_3d()
 	self._need_sync = false
-	self._p3d_err = nil
 	self._3d_reason = nil
 
 	local p3d = self._p3d
 
 	if not self.flags.threed then
 		if p3d then
-			pcall(p3d.destroy, p3d)
+			if type(p3d.destroy) == "function" then
+				p3d:destroy()
+			end
 
 			self._p3d = nil
 		end
@@ -1283,7 +1307,7 @@ function Preview:_sync_3d()
 		return
 	end
 
-	if not P3D then
+	if not P3D or type(P3D.supported) ~= "function" then
 		self._3d_reason = "module missing"
 	elseif not self._ov then
 		self._3d_reason = "no overlay"
@@ -1300,9 +1324,8 @@ function Preview:_sync_3d()
 	self._p3d_state, self._p3d_reason = nil, nil
 
 	if self._3d_reason then
-		if p3d then
-			-- keep the world, drop the previous unit
-			pcall(p3d.set_breed, p3d, self.breed_name)
+		if p3d and type(p3d.set_breed) == "function" then
+			p3d:set_breed(self.breed_name)
 		end
 
 		self._layout_dirty = true
@@ -1312,6 +1335,14 @@ function Preview:_sync_3d()
 	end
 
 	if not p3d then
+		if type(P3D.new) ~= "function" then
+			self._3d_reason = "module missing"
+			self._layout_dirty = true
+			self:_refresh_status()
+
+			return
+		end
+
 		local obj, err = P3D.new(self.view)
 
 		if not obj then
@@ -1331,8 +1362,13 @@ function Preview:_sync_3d()
 	if self._3d_breed ~= self.breed_name then
 		self._3d_breed = self.breed_name
 
-		p3d:set_breed(self.breed_name)
-		p3d:set_yaw(self._yaw)
+		if type(p3d.set_breed) == "function" then
+			p3d:set_breed(self.breed_name)
+		end
+
+		if type(p3d.set_yaw) == "function" then
+			p3d:set_yaw(self._yaw)
+		end
 	end
 
 	self._layout_dirty = true
@@ -1342,11 +1378,21 @@ end
 function Preview:_drag(input_service)
 	local p3d = self._p3d
 
-	if not (p3d and input_service) then
+	if not (p3d and input_service) or type(input_service.get) ~= "function" then
+		return
+	end
+
+	if input_service.has and not input_service:has("left_hold") then
 		return
 	end
 
 	if input_service:get("left_hold") then
+		if input_service.has and not input_service:has("cursor") then
+			self._drag_x = nil
+
+			return
+		end
+
 		local cursor = input_service:get("cursor")
 		local x = cursor and cursor[1]
 
@@ -1354,7 +1400,9 @@ function Preview:_drag(input_service)
 			if self._drag_x then
 				self._yaw = self._yaw + (x - self._drag_x) * 0.012
 
-				p3d:set_yaw(self._yaw)
+				if type(p3d.set_yaw) == "function" then
+					p3d:set_yaw(self._yaw)
+				end
 			end
 
 			self._drag_x = x
@@ -1367,7 +1415,7 @@ end
 function Preview:_tick_3d(dt, t, input_service)
 	local p3d = self._p3d
 
-	if not p3d then
+	if not p3d or type(p3d.update) ~= "function" or type(p3d.state) ~= "function" then
 		return
 	end
 
@@ -1379,7 +1427,7 @@ function Preview:_tick_3d(dt, t, input_service)
 		self._p3d_state, self._p3d_reason = state, reason
 		self._layout_dirty = true
 
-		if state == "ready" then
+		if state == "ready" and type(p3d.set_outline) == "function" then
 			p3d:set_outline(self._ol_r, self._ol_g, self._ol_b)
 		end
 
@@ -1387,7 +1435,7 @@ function Preview:_tick_3d(dt, t, input_service)
 	end
 
 	if state == "ready" then
-		pcall(self._drag, self, input_service)
+		self:_drag(input_service)
 	end
 end
 
@@ -1406,13 +1454,15 @@ function Preview:_relayout()
 		return
 	end
 
-	pcall(view._force_update_scenegraph, view)
+	if type(view._force_update_scenegraph) == "function" then
+		view:_force_update_scenegraph()
+	end
 
 	local scale = view._render_scale or 1
 	local wp, size = node.world_position, node.size
 	local sw, sh = size[1], size[2]
 	local p3d = self._p3d
-	local state = p3d and p3d:state()
+	local state = p3d and type(p3d.state) == "function" and p3d:state() or nil
 	local ready = state == "ready"
 	local stage_px_h
 	local loading = state == "loading"
@@ -1421,7 +1471,9 @@ function Preview:_relayout()
 		local xs, ys, w_scale, h_scale = UIScenegraph.get_scenegraph_id_screen_scale(sg, self.stage_id, scale)
 		local _, render_h = UIScenegraph.get_render_size(sg, self.stage_id, scale)
 
-		p3d:set_rect(xs, ys, w_scale, h_scale, sw / sh)
+		if type(p3d.set_rect) == "function" then
+			p3d:set_rect(xs, ys, w_scale, h_scale, sw / sh)
+		end
 
 		stage_px_h = render_h
 	end
@@ -1434,7 +1486,11 @@ function Preview:_relayout()
 	self._body_offset_y = nil
 
 	if ready then
-		local centre, span = p3d:frame()
+		local centre, span
+
+		if type(p3d.frame) == "function" then
+			centre, span = p3d:frame()
+		end
 
 		if centre then
 			local az = ((breed and breed.base_height) or 1.8) + 0.5 + by
@@ -1458,8 +1514,13 @@ function Preview:_relayout()
 	local pos = anchor.position
 
 	if not (loading and self._anchor_placed) then
-		view:_set_scenegraph_position(self.anchor_id, pos[1] + (tx - aw[1]), pos[2] + (ty - aw[2]))
-		pcall(view._force_update_scenegraph, view)
+		if type(view._set_scenegraph_position) == "function" then
+			view:_set_scenegraph_position(self.anchor_id, pos[1] + (tx - aw[1]), pos[2] + (ty - aw[2]))
+		end
+
+		if type(view._force_update_scenegraph) == "function" then
+			view:_force_update_scenegraph()
+		end
 
 		self._anchor_placed = true
 	end
@@ -1488,59 +1549,21 @@ function Preview:update(dt, t, input_service)
 	self._t = t
 
 	if self._need_sync then
-		local ok, err = pcall(self._sync_3d, self)
-
-		if not ok then
-			log_once(self, "3d sync", err)
-
-			self._3d_reason = "error (see log)"
-
-			self:_refresh_status()
-		end
+		self:_sync_3d()
 	end
+
+	self:_tick_outline(mod.frame_settings)
 
 	if self._layout_dirty then
-		local ok, err = pcall(self._relayout, self)
-
-		if not ok then
-			self._layout_dirty = false
-
-			log_once(self, "layout", err)
-		end
+		self:_relayout()
 	end
 
-	if self._widget and not self._widget_err then
-		local ok, err = pcall(self._tick_widget, self, dt, t)
-
-		if not ok then
-			self._widget_err = err
-
-			log_once(self, "widget update", err)
-
-			self._note = "Preview error (see log)"
-
-			self:_refresh_status()
-		end
+	if self._widget then
+		self:_tick_widget(dt, t)
 	end
 
-	local ok, err = pcall(self._tick_outline, self, mod.frame_settings)
-
-	if not ok then
-		log_once(self, "outline", err)
-	end
-
-	if self._p3d and not self._p3d_err then
-		local ok3, err3 = pcall(self._tick_3d, self, dt, t, input_service)
-
-		if not ok3 then
-			self._p3d_err = err3
-
-			log_once(self, "3d update", err3)
-
-			self._3d_reason = "error (see log)"
-
-			self:_refresh_status()
-		end
+	if self._p3d then
+		self:_tick_3d(dt, t, input_service)
 	end
 end
 
@@ -1605,16 +1628,12 @@ end
 
 function Preview:_draw_all(renderer)
 	if self._show_card then
-		local ok, err = pcall(self._draw_card, self, renderer)
-
-		if not ok then
-			log_once(self, "card draw", err)
-		end
+		self:_draw_card(renderer)
 	end
 
 	local widget = self._widget
 
-	if widget and not self._widget_err then
+	if widget then
 		UIWidget.draw(widget, renderer)
 	end
 end
@@ -1643,26 +1662,13 @@ function Preview:draw(dt, t, input_service, render_settings)
 
 	UIRenderer.begin_pass(renderer, view._ui_scenegraph, service, dt, render_settings)
 
-	local ok, err = pcall(self._draw_all, self, renderer)
+	self:_draw_all(renderer)
 
 	UIRenderer.end_pass(renderer)
 
 	render_settings.alpha_multiplier = alpha
 	render_settings.material_flags = flags
 	render_settings.color_intensity_multiplier = intensity
-
-	if not ok then
-		if not self._draw_err then
-			self._draw_err = true
-
-			log_once(self, "draw", err)
-			self:_refresh_status()
-		end
-	elseif self._draw_err then
-		self._draw_err = nil -- e.g. the material finished loading
-
-		self:_refresh_status()
-	end
 end
 
 -----------------------------------------------------------------------
@@ -1673,7 +1679,7 @@ function Preview:_refresh_status()
 	local p3d = self._p3d
 	local state, reason
 
-	if p3d then
+	if p3d and type(p3d.state) == "function" then
 		state, reason = p3d:state()
 	end
 
@@ -1684,8 +1690,6 @@ function Preview:_refresh_status()
 		text = self._guard_msg
 	elseif self._note then
 		text = self._note
-	elseif self._draw_err then
-		text = "Preview draw error (see log)"
 	elseif not self.flags.threed then
 		text = "3D preview off"
 	elseif self._3d_reason then

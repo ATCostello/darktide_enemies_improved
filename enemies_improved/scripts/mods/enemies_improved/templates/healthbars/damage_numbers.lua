@@ -15,8 +15,6 @@ local ScriptUnit_extension = ScriptUnit.extension
 local ScriptUnit_has_extension = ScriptUnit.has_extension
 local Managers_state = Managers.state
 local Managers_player = Managers.player
-local Color = Color
-local Vector3 = Vector3
 local Vector3Box = Vector3Box
 
 local math_clamp = math.clamp

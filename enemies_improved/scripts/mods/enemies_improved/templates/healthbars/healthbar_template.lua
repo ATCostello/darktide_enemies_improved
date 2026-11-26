@@ -66,7 +66,6 @@ local ScriptUnit_extension = ScriptUnit.extension
 local ScriptUnit_has_extension = ScriptUnit.has_extension
 local Managers_state = Managers.state
 local Managers_player = Managers.player
-local Color_color = Color
 local Vector3 = Vector3
 local Vector3Box = Vector3Box
 
@@ -1178,7 +1177,9 @@ template.on_enter = function(widget, marker, template)
 	content.health_extension = ScriptUnit_has_extension(unit, "health_system")
 	content.toughness_extension = ScriptUnit_has_extension(unit, "toughness_system")
 
-	local current_level = Managers.state.mission and Managers.state.mission:mission()
+	local state = Managers and Managers.state
+	local mission = state and state.mission
+	local current_level = mission and mission:mission()
 
 	if current_level and current_level.game_mode_name and current_level.game_mode_name == "shooting_range" then
 		content.is_in_shooting_range = true
@@ -1552,9 +1553,13 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	-------------------------------------------------------------------
 
 	local max_health_setting = health_max
-	max_health_setting = (content.breed and content.breed.name and Managers.state.difficulty)
-			and Managers.state.difficulty:get_minion_max_health(content.breed.name)
-		or health_max
+	local state = Managers and Managers.state
+	local difficulty = state and state.difficulty
+	local breed_name = content.breed and content.breed.name
+
+	if breed_name and difficulty then
+		max_health_setting = difficulty:get_minion_max_health(breed_name) or health_max
+	end
 
 	local total_damage_taken
 

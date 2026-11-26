@@ -17,7 +17,7 @@ local Unit_node = Unit.node
 local Unit_world_position = Unit.world_position
 local Actor_unit = Actor.unit
 local ScriptUnit_has_extension = ScriptUnit.has_extension
-local Managers_ui = Managers.ui
+local Unit_set_vector3_for_material = Unit.set_vector3_for_material
 
 local _outline_system = nil
 local _outline_system_checked = false
@@ -28,10 +28,6 @@ local _smart_tag_checked = false
 
 local _los_origin_unit = nil
 local _los_origin_node = nil
-local _los_origin_pos = Vector3.zero()
-local _los_head_pos = Vector3.zero()
-local _los_spine_pos = Vector3.zero()
-
 local fs = mod.frame_settings
 
 local OUTLINE_PRIORITY = {
@@ -60,7 +56,8 @@ local function get_outline_system()
 		return _outline_system
 	end
 
-	local extension_manager = Managers.state.extension
+	local state = Managers and Managers.state
+	local extension_manager = state and state.extension
 
 	if not extension_manager then
 		return nil
@@ -80,7 +77,8 @@ local function get_physics_world()
 		return _cached_physics_world
 	end
 
-	local world = Managers.world:world("level_world")
+	local world_manager = Managers and Managers.world
+	local world = world_manager and world_manager:world("level_world")
 	_cached_physics_world = world and World.get_data(world, "physics_world") or nil
 	_physics_world_checked = true
 	return _cached_physics_world
@@ -91,14 +89,16 @@ local function get_smart_tag_system()
 		return _smart_tag_system
 	end
 
-	local extension_manager = Managers.state.extension
+	local state = Managers and Managers.state
+	local extension_manager = state and state.extension
+
 	if extension_manager then
 		_smart_tag_system = extension_manager:has_system("smart_tag_system")
 				and extension_manager:system("smart_tag_system")
 			or nil
+		_smart_tag_checked = true
 	end
 
-	_smart_tag_checked = true
 	return _smart_tag_system
 end
 
@@ -127,25 +127,28 @@ mod.add_outline = function(unit, outline, outline_system)
 			if ext and ext.outlines then
 				for i = 1, #ext.outlines do
 					local o = ext.outlines[i]
-					if o.name == outline and o.material_layers then
-						local Unit_set_vector3_for_material = Unit.set_vector3_for_material
-						local Vector3_new = Vector3
+					if o.name == outline and o.material_layers and o.color then
+						local color = Vector3(o.color[1] or 0, o.color[2] or 0, o.color[3] or 0)
+
 						for ii = 1, #o.material_layers do
-							Unit_set_vector3_for_material(unit, o.material_layers[ii], "outline_color", Vector3_new(o.color[1], o.color[2], o.color[3]))
+							Unit_set_vector3_for_material(unit, o.material_layers[ii], "outline_color", color)
 						end
-						local vis_ext = ScriptUnit.has_extension(unit, "visual_loadout_system")
+
+						local vis_ext = ScriptUnit_has_extension(unit, "visual_loadout_system")
 						if vis_ext then
 							for slot_name, slot in pairs(vis_ext:inventory_slots()) do
-								if slot.use_outline then
+								if slot and slot.use_outline then
 									local slot_unit = vis_ext:slot_unit(slot_name)
-									if slot_unit then
+
+									if slot_unit and Unit_alive(slot_unit) then
 										for ii = 1, #o.material_layers do
-											Unit_set_vector3_for_material(slot_unit, o.material_layers[ii], "outline_color", Vector3_new(o.color[1], o.color[2], o.color[3]))
+											Unit_set_vector3_for_material(slot_unit, o.material_layers[ii], "outline_color", color)
 										end
 									end
 								end
 							end
 						end
+
 						break
 					end
 				end
@@ -409,7 +412,7 @@ mod.get_los_origin = function(player_unit)
 		_los_origin_node = Unit_has_node(player_unit, "j_head") and Unit_node(player_unit, "j_head") or 0
 	end
 
-	return Unit_world_position(player_unit, _los_origin_node, _los_origin_pos)
+	return Unit_world_position(player_unit, _los_origin_node)
 end
 
 local function _get_los_nodes(unit, entry)
@@ -450,7 +453,7 @@ mod.has_line_of_sight = function(player_unit, enemy_unit, physics_world, player_
 	local entry = mod.enemy_cache and mod.enemy_cache[enemy_unit]
 	local head_node, spine_node = _get_los_nodes(enemy_unit, entry)
 
-	local head_pos = Unit_world_position(enemy_unit, head_node, _los_head_pos)
+	local head_pos = Unit_world_position(enemy_unit, head_node)
 
 	if _los_raycast_hits_enemy(physics_world, player_pos, head_pos, enemy_unit) then
 		return true
@@ -463,13 +466,13 @@ mod.has_line_of_sight = function(player_unit, enemy_unit, physics_world, player_
 	return _los_raycast_hits_enemy(
 		physics_world,
 		player_pos,
-		Unit_world_position(enemy_unit, spine_node, _los_spine_pos),
+		Unit_world_position(enemy_unit, spine_node),
 		enemy_unit
 	)
 end
 
 mod.get_camera_forward = function()
-	local ui_manager = Managers_ui
+	local ui_manager = Managers and Managers.ui
 	local hud = ui_manager and ui_manager:get_hud()
 	local world_markers = hud and hud._elements and hud:element("HudElementWorldMarkers")
 	if not world_markers then
@@ -522,22 +525,6 @@ mod.get_forward_dot = function(player_unit, enemy_unit, forward)
 	local dot = forward.x * dx * inv_len + forward.y * dy * inv_len
 
 	return dot
-end
-
-local function reset_table(t)
-	for i = 1, #t do
-		t[i] = nil
-	end
-end
-
-local function table_contains(t, value)
-	for i = 1, #t do
-		if t[i] == value then
-			return true
-		end
-	end
-
-	return false
 end
 
 mod.update_enemy_outlines = function(entry, player_unit)

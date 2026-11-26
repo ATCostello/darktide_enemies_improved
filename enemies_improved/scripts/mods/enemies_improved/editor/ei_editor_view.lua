@@ -374,35 +374,21 @@ end
 -- Preview
 -- ---------------------------------------------------------------------------
 
-View._pv_fail = function(self, what, err)
-	self._pv_dead = true
-	mod:error("[ei_editor] preview %s failed, preview disabled: %s", what, tostring(err))
-end
-
 View._pv_call = function(self, name, ...)
 	local p = self._preview
-	if p and not self._pv_dead then
-		local ok, err = pcall(p[name], p, ...)
-		if not ok then
-			self:_pv_fail(name, err)
-		end
+	if p and not self._pv_dead and type(p[name]) == "function" then
+		p[name](p, ...)
 	end
 end
 
 View._preview_create = function(self)
 	local st = self._st
-	local ok, Preview = pcall(function()
-		return mod:io_dofile(preview_path)
-	end)
-	if not ok or not Preview or type(Preview.new) ~= "function" then
-		if not ok then
-			mod:error("[ei_editor] preview module failed to load: %s", tostring(Preview))
-		end
+	local Preview = mod:io_dofile(preview_path)
+	if type(Preview) ~= "table" or type(Preview.new) ~= "function" then
 		return
 	end
-	local created, p = pcall(Preview.new, self, { stage_id = "pv_stage", anchor_id = "pv_anchor" })
-	if not created or not p then
-		mod:error("[ei_editor] Preview.new failed: %s", tostring(p))
+	local p = Preview.new(self, { stage_id = "pv_stage", anchor_id = "pv_anchor" })
+	if not p then
 		return
 	end
 	self._preview = p
@@ -548,10 +534,7 @@ View._apply_now = function(self)
 	self._pending = false
 	local S = self._S
 	if S.is_dirty() then
-		local ok, err = pcall(S.apply)
-		if not ok then
-			mod:error("[ei_editor] settings apply failed: %s", tostring(err))
-		end
+		S.apply()
 	end
 	if S.serial ~= self._serial then
 		self._serial = S.serial
@@ -575,10 +558,9 @@ View._set_page = function(self, index)
 	self._confirm = nil
 	self._hover_row = nil
 	self._edit_debuff = nil
-	local ok, subs = pcall(Pages.subpages, page.id)
-	if not ok then
-		mod:error("[ei_editor] page build failed (%s): %s", page.id, tostring(subs))
-		subs = {}
+	local subs = {}
+	if type(Pages.subpages) == "function" then
+		subs = Pages.subpages(page.id) or {}
 	end
 	self._subs = subs
 	local sub = st.sub[index] or 1
@@ -931,18 +913,9 @@ View._poll_text_inputs = function(self, input_service)
 					clicked_away = not (c.input_hotspot.is_hover or c.hotspot.is_hover)
 				end
 
-				local pressed_accept = false
-				local pressed_cancel = false
+				local pressed_cancel = input_service:get("back") == true
 
-				pcall(function()
-					pressed_accept = input_service:get("execute") == true or input_service:get("confirm") == true
-				end)
-
-				pcall(function()
-					pressed_cancel = input_service:get("back") == true
-				end)
-
-				if clicked_away or pressed_accept or pressed_cancel then
+				if clicked_away or pressed_cancel then
 					finish_now = true
 
 					if pressed_cancel then
@@ -968,7 +941,9 @@ View._poll_text_inputs = function(self, input_service)
 				end
 
 				if valid then
-					pcall(row.set, v)
+					if type(row.set) == "function" then
+						row.set(v)
+					end
 					c.setting_value = v
 					c.input_text = v
 					c.display_text = v
@@ -1563,15 +1538,8 @@ View._cp_poll = function(self, input_service)
 			if input_service:get("left_pressed") then
 				clicked_away = not (hc.input_hotspot.is_hover or hc.hotspot.is_hover)
 			end
-			local pressed_accept = false
-			local pressed_cancel = false
-			pcall(function()
-				pressed_accept = input_service:get("execute") == true or input_service:get("confirm") == true
-			end)
-			pcall(function()
-				pressed_cancel = input_service:get("back") == true
-			end)
-			if clicked_away or pressed_accept or pressed_cancel then
+			local pressed_cancel = input_service:get("back") == true
+			if clicked_away or pressed_cancel then
 				finish_now = true
 				if pressed_cancel then
 					self._text_finished_cancel = true
@@ -1850,8 +1818,8 @@ View._pk_input = function(self, input_service)
 		self:picker_close()
 		return
 	end
-	local ok, axis = pcall(input_service.get, input_service, "scroll_axis")
-	local scroll = ok and axis and axis[2] or 0
+	local axis = input_service:get("scroll_axis")
+	local scroll = axis and axis[2] or 0
 	if scroll ~= 0 and pk.scroll then
 		self:_pk_scroll(scroll > 0 and -PK_WHEEL or PK_WHEEL)
 	end
@@ -1926,7 +1894,10 @@ end
 View.update = function(self, dt, t, input_service, view_data)
 	self._view_data = view_data
 	if self._pv_dead and self._preview then
-		pcall(self._preview.destroy, self._preview)
+		local p = self._preview
+		if type(p.destroy) == "function" then
+			p:destroy()
+		end
 		self._preview = nil
 	end
 	if self._ready then
@@ -1952,13 +1923,14 @@ View.update = function(self, dt, t, input_service, view_data)
 		if self._pk or self._cp or not w.pv_stage.content.hotspot.is_hover then
 			pv_input = input_service:null_service()
 		end
-		local ok, err = pcall(p.update, p, dt, t, pv_input)
-		if not ok then
-			self:_pv_fail("update", err)
-		else
-			local ok2, status = pcall(p.status, p)
-			set_text(w.pv_status, ok2 and type(status) == "string" and status or "")
+		if type(p.update) == "function" then
+			p:update(dt, t, pv_input)
 		end
+		local status = ""
+		if type(p.status) == "function" then
+			status = p:status()
+		end
+		set_text(w.pv_status, type(status) == "string" and status or "")
 	elseif self._ready and (not p or self._pv_dead) then
 		set_text(self._widgets_by_name.pv_status, LOC("ei_preview_unavailable"))
 	end
@@ -1992,8 +1964,8 @@ View._handle_input = function(self, input_service, dt, t)
 
 	if self:using_cursor_navigation() then
 		if self._widgets_by_name.list_hov.content.hotspot.is_hover and self:_list_total() > L.ROWS then
-			local ok, axis = pcall(input_service.get, input_service, "scroll_axis")
-			local scroll = ok and axis and axis[2] or 0
+			local axis = input_service:get("scroll_axis")
+			local scroll = axis and axis[2] or 0
 			if scroll ~= 0 then
 				self:_scroll_main(self._first + (scroll > 0 and -WHEEL_ROWS or WHEEL_ROWS))
 			end
@@ -2014,11 +1986,8 @@ end
 View.draw = function(self, dt, t, input_service, layer)
 	View.super.draw(self, dt, t, input_service, layer)
 	local p = self._preview
-	if p and not self._pv_dead and self._ready then
-		local ok, err = pcall(p.draw, p, dt, t, input_service, self._render_settings)
-		if not ok then
-			self:_pv_fail("draw", err)
-		end
+	if p and not self._pv_dead and self._ready and type(p.draw) == "function" then
+		p:draw(dt, t, input_service, self._render_settings)
 	end
 end
 
@@ -2031,25 +2000,28 @@ View.on_resolution_modified = function(self, scale)
 end
 
 View.cb_close = function(self)
-	pcall(function()
-		Managers.ui:close_view(self.view_name)
-	end)
+	local ui = Managers and Managers.ui
+	if ui and type(ui.view_active) == "function" and ui:view_active(self.view_name) and type(ui.close_view) == "function" then
+		ui:close_view(self.view_name)
+	end
 end
 
 View.on_exit = function(self)
 	self._ready = false
 	local S = self._S
 	if S then
-		local ok, err = pcall(function()
+		if type(S.apply) == "function" then
 			S.apply()
+		end
+		if type(S.save) == "function" then
 			S.save()
-		end)
-		if not ok then
-			mod:error("[ei_editor] final apply/save failed: %s", tostring(err))
 		end
 	end
 	if self._preview then
-		pcall(self._preview.destroy, self._preview)
+		local p = self._preview
+		if type(p.destroy) == "function" then
+			p:destroy()
+		end
 		self._preview = nil
 	end
 	if mod._ei_view == self then

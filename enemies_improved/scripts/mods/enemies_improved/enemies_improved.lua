@@ -189,11 +189,6 @@ mod.clusters._bfs_queue = {}
 local _orphan_units = {}
 local _orphan_seen = {}
 
-local _player_pos_vec = Vector3.zero()
-local _pos_vec = Vector3.zero()
-local _bfs_pos = Vector3.zero()
-local _bfs_other_pos = Vector3.zero()
-
 local MAX_ENEMY_UPDATE_TIME = 0.0025
 local ENEMY_TIME_CHECK_INTERVAL = 2
 
@@ -293,7 +288,8 @@ mod.store_enemy_position = function(entry, x, y, z)
 end
 
 local function _refresh_enemy_position(unit, entry)
-	local pos = Unit.world_position(unit, 1, _pos_vec)
+	local pos_vec = Vector3.zero()
+	local pos = Unit.world_position(unit, 1, pos_vec)
 
 	if not pos then
 		return nil
@@ -687,10 +683,8 @@ mod:hook_safe(
 	end
 )
 
-mod:hook(CLASS.HudElementWorldMarkers, "_unregister_marker", function(previous_hook, self, marker)
+mod:hook_safe(CLASS.HudElementWorldMarkers, "_unregister_marker", function(self, marker)
 	local widget = marker and marker.widget
-
-	previous_hook(self, marker)
 
 	if widget then
 		local widgets_by_name = self._widgets_by_name
@@ -730,7 +724,9 @@ end)
 mod:hook_safe(CLASS.HudElementWorldMarkers, "update", function(self, dt, t)
 	add_custom_templates(self)
 
-	local current_level = Managers.state.mission and Managers.state.mission:mission()
+	local state = Managers and Managers.state
+	local mission = state and state.mission
+	local current_level = mission and mission:mission()
 	local in_shooting_range = (current_level and current_level.game_mode_name == "shooting_range") or false
 
 	fs.force_on_in_training = (fs.always_show_in_meatgrinder and in_shooting_range) or false
@@ -1197,6 +1193,9 @@ mod.query_broadphase_covered = function(broadphase, from_pos, radius, results, s
 end
 
 mod.scan_enemies = function()
+	local player_pos_vec = Vector3.zero()
+	local pos_vec = Vector3.zero()
+
 	table_clear(_horde_units_all)
 	_recycle_cull_cells()
 
@@ -1212,7 +1211,7 @@ mod.scan_enemies = function()
 
 	mod.set_is_ads(player_unit)
 
-	local current_pos = Unit.world_position(player_unit, 1, _player_pos_vec)
+	local current_pos = Unit.world_position(player_unit, 1, player_pos_vec)
 
 	if not current_pos then
 		return
@@ -1307,7 +1306,8 @@ mod.scan_enemies = function()
 		_cull_pool_count = 512
 	end
 
-	local world = Managers.world:world("level_world")
+	local world_manager = Managers and Managers.world
+	local world = world_manager and world_manager:world("level_world")
 	local physics_world_cache = world and World.get_data(world, "physics_world")
 	local camera_forward = mod.get_camera_forward()
 	local player_los_pos = mod.get_los_origin and mod.get_los_origin(player_unit)
@@ -1316,9 +1316,7 @@ mod.scan_enemies = function()
 		local unit = results[i]
 
 		if unit and HEALTH_ALIVE[unit] and Unit_alive(unit) then
-			local pos = Unit.world_position(unit, 1, _pos_vec)
-
-			local los_ok = false
+			local pos = Unit.world_position(unit, 1, pos_vec)
 
 			if pos then
 				local edx = current_pos.x - pos.x
@@ -1334,8 +1332,6 @@ mod.scan_enemies = function()
 			if camera_forward then
 				forward_bonus = mod.get_forward_dot(player_unit, unit, camera_forward)
 			end
-
-			local is_aimed = mod.aimed_unit[unit] == true
 
 			local entry = cache[unit]
 			local now = scan_time
@@ -1383,7 +1379,7 @@ mod.scan_enemies = function()
 			-------------------------
 
 			if not pos then
-				pos = Unit.world_position(unit, 1, _pos_vec)
+				pos = Unit.world_position(unit, 1, pos_vec)
 				if not pos then
 					goto skip_breed
 				end
@@ -1738,6 +1734,7 @@ local MAX_DEAD_CHECKS_PER_TICK = 32
 local DEAD_CLEANUP_INTERVAL = 0.1
 
 mod.remove_dead = function()
+	local player_pos_vec = Vector3.zero()
 	local player = Managers_player:local_player(1)
 
 	if not player then
@@ -1750,7 +1747,7 @@ mod.remove_dead = function()
 		return
 	end
 
-	local player_pos = Unit.world_position(player_unit, 1, _player_pos_vec)
+	local player_pos = Unit.world_position(player_unit, 1, player_pos_vec)
 
 	if not player_pos then
 		return
@@ -2180,6 +2177,8 @@ mod.do_tagged_scan = function(candidates, candidate_count)
 end
 
 mod.update_enemies = function(dt, t)
+	local player_pos_vec = Vector3.zero()
+
 	mod.scan_enemies()
 
 	local cache = mod.enemy_cache
@@ -2223,7 +2222,7 @@ mod.update_enemies = function(dt, t)
 	local player_pos = nil
 
 	if player_unit and Unit_alive(player_unit) then
-		player_pos = Unit.world_position(player_unit, 1, _player_pos_vec)
+		player_pos = Unit.world_position(player_unit, 1, player_pos_vec)
 	end
 
 	local base_dist_sq = fs.draw_distance * fs.draw_distance
@@ -2478,28 +2477,28 @@ mod.is_weakened = function(unit, breed)
 		return false
 	end
 
-	if not health_extension:max_health() then
+	local max_health = health_extension:max_health()
+
+	if not max_health then
 		return false
 	end
 
-	local difficulty = Managers.state.difficulty
+	local state = Managers and Managers.state
+	local difficulty = state and state.difficulty
 
-	if not difficulty then
-		return false
-	end
-
-	if not (breed.name and difficulty) then
+	if not difficulty or not breed.name then
 		return false
 	end
 
 	local initial_max_health = math.floor(difficulty:get_minion_max_health(breed.name))
 
-	if health_extension:max_health() < initial_max_health then
+	if max_health < initial_max_health then
 		return true
 	end
 
 	if difficulty:get_parsed_havoc_data() then
-		local game_mode = Managers.state.game_mode:game_mode()
+		local game_mode_manager = state.game_mode
+		local game_mode = game_mode_manager and game_mode_manager:game_mode()
 
 		if game_mode and game_mode.extension then
 			local havoc_extension = game_mode:extension("havoc")
@@ -2510,7 +2509,7 @@ mod.is_weakened = function(unit, breed)
 				if havoc_health_override_value then
 					local multiplied_max_health = initial_max_health + initial_max_health * havoc_health_override_value
 
-					if health_extension:max_health() < multiplied_max_health then
+					if max_health < multiplied_max_health then
 						return true
 					end
 				end
@@ -2526,7 +2525,7 @@ local DEBUFF_CACHE_TTL = 0.2
 mod.unit_has_active_debuff = function(unit, t)
 	local debuffs = mod.debuffs
 
-	if not unit or not debuffs then
+	if not unit or not Unit_alive(unit) or not debuffs then
 		return false
 	end
 

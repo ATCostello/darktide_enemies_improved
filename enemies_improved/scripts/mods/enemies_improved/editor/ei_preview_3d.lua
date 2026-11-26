@@ -14,7 +14,6 @@ local GUARD_FRAMES = 30
 local LOAD_TIMEOUT = 30
 local SPAWN_SEED = 7
 local BASE_YAW = math.pi + 0.45
-local RELEASE_PER_FRAME = 4
 local FORCE_STREAM_TIMEOUT = 2
 local FORCE_TEXTURE_TIMEOUT = 12
 local STREAM_ATTEMPTS = 3
@@ -27,17 +26,16 @@ local VIEWPORT_TYPE = "default"
 local PREVIEW_LEVEL = "content/levels/ui/cosmetics_preview/cosmetics_preview"
 local SHADING_ENVIRONMENT = "content/shading_environments/ui/inventory"
 
-local FREEZE_ANIM_DELAY = 0.8
-
 local LIGHT_UNIT = "core/units/light"
 local LIGHT_FALLOFF_START = 1
 local LIGHT_INTENSITY_SCALE = 0.3
 local LIGHT_RIG = {
-	{ Vector3(-1.1, -1.5, 2.3), { 1, 0.95, 0.88 }, 250, 12 }, -- key
-	{ Vector3(1.5, -1.3, 1.1), { 0.72, 0.8, 1 }, 90, 10 }, -- fill
-	{ Vector3(0.4, 2.2, 1.9), { 0.85, 0.9, 1 }, 140, 11 }, -- rim
+	{ { -1.1, -1.5, 2.3 }, { 1, 0.95, 0.88 }, 250, 12 }, -- key
+	{ { 1.5, -1.3, 1.1 }, { 0.72, 0.8, 1 }, 90, 10 }, -- fill
+	{ { 0.4, 2.2, 1.9 }, { 0.85, 0.9, 1 }, 140, 11 }, -- rim
 }
 local OUTLINE_LAYERS = { "minion_outline", "minion_outline_reversed_depth" }
+local ShadingEnvironment = ShadingEnvironment
 
 local world_counter = 0
 
@@ -48,16 +46,17 @@ end
 local function save_settings()
 	local S = mod.settings_api
 
-	if S and S.save then
-		pcall(S.save)
+	if S and type(S.save) == "function" then
+		S.save()
 
 		return
 	end
 
 	local dmf = get_mod("DMF")
+	local save = dmf and dmf.save_unsaved_settings_to_file
 
-	if dmf and dmf.save_unsaved_settings_to_file then
-		pcall(dmf.save_unsaved_settings_to_file)
+	if type(save) == "function" then
+		save()
 	end
 end
 
@@ -69,13 +68,16 @@ local function set_pending(value)
 end
 
 local function can_get(kind, name)
-	if not name or name == "" then
+	if
+		not name
+		or name == ""
+		or type(Application) ~= "table"
+		or type(Application.can_get_resource) ~= "function"
+	then
 		return false
 	end
 
-	local ok, res = pcall(Application.can_get_resource, kind, name)
-
-	return (ok and res) and true or false
+	return Application.can_get_resource(kind, name) and true or false
 end
 
 -----------------------------------------------------------------------
@@ -93,32 +95,46 @@ local function get_deps()
 		return nil, deps_error
 	end
 
-	local ok, res = pcall(function()
-		return {
-			UIWorldSpawner = require("scripts/managers/ui/ui_world_spawner"),
-			MinionVisualLoadout = require("scripts/utilities/minion_visual_loadout"),
-			VisualLoadoutCustomization = require(
-				"scripts/extension_systems/visual_loadout/utilities/visual_loadout_customization"
-			),
-			VisualLoadoutLodGroup = require(
-				"scripts/extension_systems/visual_loadout/utilities/visual_loadout_lod_group"
-			),
-			ItemPackage = require("scripts/foundation/managers/package/utilities/item_package"),
-			MasterItems = require("scripts/backend/master_items"),
-			Items = require("scripts/utilities/items"),
-			BreedQueries = require("scripts/utilities/breed_queries"),
-		}
-	end)
+	deps = {
+		UIWorldSpawner = require("scripts/managers/ui/ui_world_spawner"),
+		MinionVisualLoadout = require("scripts/utilities/minion_visual_loadout"),
+		VisualLoadoutCustomization = require(
+			"scripts/extension_systems/visual_loadout/utilities/visual_loadout_customization"
+		),
+		VisualLoadoutLodGroup = require(
+			"scripts/extension_systems/visual_loadout/utilities/visual_loadout_lod_group"
+		),
+		ItemPackage = require("scripts/foundation/managers/package/utilities/item_package"),
+		MasterItems = require("scripts/backend/master_items"),
+		Items = require("scripts/utilities/items"),
+		BreedQueries = require("scripts/utilities/breed_queries"),
+	}
 
-	if ok then
-		deps = res
+	if
+		type(deps.UIWorldSpawner) ~= "table"
+		or type(deps.UIWorldSpawner.new) ~= "function"
+		or type(deps.MinionVisualLoadout) ~= "table"
+		or type(deps.MinionVisualLoadout.resolve) ~= "function"
+		or type(deps.VisualLoadoutCustomization) ~= "table"
+		or type(deps.VisualLoadoutCustomization.spawn_item) ~= "function"
+		or type(deps.VisualLoadoutLodGroup) ~= "table"
+		or type(deps.VisualLoadoutLodGroup.try_init_and_fetch_lod_group) ~= "function"
+		or type(deps.ItemPackage) ~= "table"
+		or type(deps.ItemPackage.compile_item_dependencies) ~= "function"
+		or type(deps.MasterItems) ~= "table"
+		or type(deps.MasterItems.get_cached) ~= "function"
+		or type(deps.Items) ~= "table"
+		or type(deps.Items.base_unit) ~= "function"
+		or type(deps.BreedQueries) ~= "table"
+		or type(deps.BreedQueries.minion_breeds_by_name) ~= "function"
+	then
+		deps_error = "game modules: unexpected API shape"
+		deps = nil
 
-		return deps
+		return nil, deps_error
 	end
 
-	deps_error = "game modules: " .. tostring(res)
-
-	return nil, deps_error
+	return deps
 end
 
 -----------------------------------------------------------------------
@@ -133,7 +149,25 @@ local FLOW_COMPONENT_CALLBACKS = {
 }
 
 local function context_world_has_extension_manager()
-	return Managers.ui:world_extension_manager(Application.flow_callback_context_world()) ~= nil
+	local ui = Managers and Managers.ui
+
+	if not ui or type(ui.world_extension_manager) ~= "function" or type(Application) ~= "table" then
+		return false
+	end
+
+	local flow_callback_context_world = Application.flow_callback_context_world
+
+	if type(flow_callback_context_world) ~= "function" then
+		return false
+	end
+
+	local world = flow_callback_context_world()
+
+	if not world then
+		return false
+	end
+
+	return ui:world_extension_manager(world) ~= nil
 end
 
 local function install_flow_guard()
@@ -151,9 +185,7 @@ local function install_flow_guard()
 
 		if type(orig) == "function" then
 			callbacks[name] = function(params)
-				local ok, has = pcall(context_world_has_extension_manager)
-
-				if ok and has then
+				if context_world_has_extension_manager() then
 					return orig(params)
 				end
 			end
@@ -253,68 +285,81 @@ function P3D.new(view)
 		_frames = 0,
 		_yaw = 0,
 		aspect = 0.8,
-		_release_hold = 0,
 	}, P3D)
 
 	set_pending("(world)")
 	crumb("create world " .. self.world_name)
 
-	local ok, ws = pcall(d.UIWorldSpawner.new, d.UIWorldSpawner, self.world_name, WORLD_LAYER, "ui", view.view_name)
-
-	if not ok or not ws then
+	if type(view.view_name) ~= "string" then
 		set_pending(nil)
 
-		return nil, "world: " .. tostring(ws)
+		return nil, "world: no view name"
+	end
+
+	local ws = d.UIWorldSpawner.new(d.UIWorldSpawner, self.world_name, WORLD_LAYER, "ui", view.view_name)
+
+	if not ws then
+		set_pending(nil)
+
+		return nil, "world: constructor returned nil"
 	end
 
 	self.ws = ws
 	self._guard_set = true
 
-	local lok, lerr = pcall(ws.spawn_level, ws, PREVIEW_LEVEL)
+	if type(ws.spawn_level) == "function" and can_get("level", PREVIEW_LEVEL) then
+		ws:spawn_level(PREVIEW_LEVEL)
 
-	if lok then
 		crumb("level " .. PREVIEW_LEVEL)
 	else
-		crumb("level skipped (" .. tostring(lerr) .. ")")
+		crumb("level skipped (unavailable)")
 	end
 
 	crumb("create viewport")
 
-	local vok, vres = pcall(
-		ws.create_viewport,
-		ws,
-		nil,
-		self.viewport_name,
-		VIEWPORT_TYPE,
-		1,
-		SHADING_ENVIRONMENT
-	)
-
-	if not vok then
-		pcall(ws.destroy, ws)
+	if type(ws.create_viewport) ~= "function" then
+		if type(ws.destroy) == "function" then
+			ws:destroy()
+		end
 
 		self.ws = nil
 
 		set_pending(nil)
 
-		return nil, "viewport: " .. tostring(vres)
+		return nil, "viewport: spawner has no create_viewport"
 	end
 
-	pcall(ws._set_fov, ws, CAMERA_FOV)
-	pcall(ws.set_viewport_size, ws, 0.01, 0.01)
-	pcall(ws.set_viewport_position, ws, 0, 0)
-	pcall(ws.set_camera_rotation, ws, Quaternion.identity())
-	pcall(ws.set_camera_position, ws, Vector3(0, -6, 1.2))
+	ws:create_viewport(nil, self.viewport_name, VIEWPORT_TYPE, 1, SHADING_ENVIRONMENT, callback(self, "_shading_callback"))
 
-	pcall(self._spawn_lighting, self)
+	if type(ws._set_fov) == "function" then
+		ws:_set_fov(CAMERA_FOV)
+	end
+
+	if type(ws.set_viewport_size) == "function" then
+		ws:set_viewport_size(0.01, 0.01)
+	end
+
+	if type(ws.set_viewport_position) == "function" then
+		ws:set_viewport_position(0, 0)
+	end
+
+	if type(ws.set_camera_rotation) == "function" then
+		ws:set_camera_rotation(Quaternion.identity())
+	end
+
+	if type(ws.set_camera_position) == "function" then
+		ws:set_camera_position(Vector3(0, -6, 1.2))
+	end
+
+	self:_spawn_lighting()
 
 	local world = self.ws and self.ws:world()
 	local base = {}
 
 	if world then
-		local ok, units = pcall(World.units, world)
+		local units = World.units(world)
 
-		if ok and type(units) == "table" then
+		if type(units) == "table" then
 			for i = 1, #units do
 				base[units[i]] = true
 			end
@@ -342,11 +387,18 @@ function P3D:_spawn_lighting()
 	self._lights_spawned = true
 	self._lights = {}
 
+	if not can_get("unit", LIGHT_UNIT) then
+		crumb("light unit missing: " .. LIGHT_UNIT)
+
+		return
+	end
+
 	for i = 1, #LIGHT_RIG do
 		local spec = LIGHT_RIG[i]
-		local ok, unit = pcall(World.spawn_unit_ex, world, LIGHT_UNIT, nil, spec[1], Quaternion.identity())
+		local pos = spec[1]
+		local unit = World.spawn_unit_ex(world, LIGHT_UNIT, nil, Vector3(pos[1], pos[2], pos[3]), Quaternion.identity())
 
-		if not ok or not unit or not Unit.alive(unit) then
+		if not unit or not Unit.alive(unit) then
 			crumb("light unit " .. i .. " failed: " .. tostring(unit))
 
 			return
@@ -354,9 +406,10 @@ function P3D:_spawn_lighting()
 
 		self._lights[#self._lights + 1] = unit
 
-		local colour = spec[2]
-		local configured = pcall(function()
-			local light = Unit.light(unit, 1)
+		local light = type(Unit.num_lights) == "function" and Unit.num_lights(unit) > 0 and Unit.light(unit, 1)
+
+		if light then
+			local colour = spec[2]
 
 			Light.set_enabled(light, true)
 			Light.set_type(light, "omni")
@@ -366,9 +419,7 @@ function P3D:_spawn_lighting()
 			Light.set_falloff_end(light, spec[4])
 			Light.set_volumetric_intensity(light, 0)
 			Light.set_casts_shadows(light, false)
-		end)
-
-		if not configured then
+		else
 			crumb("light unit " .. i .. " has no usable light")
 		end
 	end
@@ -383,7 +434,7 @@ function P3D:_destroy_lighting()
 	if world and lights then
 		for i = #lights, 1, -1 do
 			if Unit.alive(lights[i]) then
-				pcall(World.destroy_unit, world, lights[i])
+				World.destroy_unit(world, lights[i])
 			end
 		end
 	end
@@ -394,22 +445,6 @@ end
 -----------------------------------------------------------------------
 -- Package ownership
 -----------------------------------------------------------------------
-
-function P3D:_release_packages()
-	local pm = Managers.package
-	local pkgs = self._pkgs
-
-	for name, id in pairs(pkgs) do
-		pcall(pm.release, pm, id)
-
-		pkgs[name] = nil
-	end
-
-	table.clear(self._retire)
-	table.clear(self._retired)
-	table.clear(self._want)
-	self._wait = {}
-end
 
 function P3D:_retire_stale()
 	local pkgs, want, retire, retired = self._pkgs, self._want, self._retire, self._retired
@@ -425,8 +460,6 @@ function P3D:_retire_stale()
 
 	if moved > 0 then
 		crumb(string.format("retired %d packages (%d held)", moved, self:_held_count()))
-
-		self._release_hold = math.max(self._release_hold or 0, 60)
 	end
 end
 
@@ -456,34 +489,6 @@ function P3D:_un_retire(name)
 	end
 end
 
-function P3D:_flush_retired(limit)
-	local pm = Managers.package
-	local retire, retired = self._retire, self._retired
-	local released = 0
-	local i = 1
-
-	while i <= #retire and released < limit do
-		local name = retire[i]
-
-		if pm:has_loaded(name) then
-			local id = self._pkgs[name]
-
-			if id then
-				pcall(pm.release, pm, id)
-			end
-
-			self._pkgs[name] = nil
-			retired[name] = nil
-			table.remove(retire, i)
-			released = released + 1
-		else
-			i = i + 1
-		end
-	end
-
-	return released
-end
-
 function P3D:_clear_subject()
 	local ws = self.ws
 	local spawner = ws and ws:unit_spawner()
@@ -511,7 +516,9 @@ function P3D:_clear_subject()
 			spawner:mark_for_deletion(self.unit)
 		end
 
-		pcall(spawner.remove_pending_units, spawner)
+		if type(spawner.remove_pending_units) == "function" then
+			spawner:remove_pending_units()
+		end
 	end
 
 	local world = self.ws and self.ws:world()
@@ -525,18 +532,16 @@ function P3D:_clear_subject()
 			passes = passes + 1
 			progress = false
 
-			local ok, units = pcall(World.units, world)
+			local units = World.units(world)
 
-			if ok and type(units) == "table" then
+			if type(units) == "table" then
 				for i = 1, #units do
 					local unit = units[i]
 
 					if Unit.alive(unit) and not (protected and protected[unit]) then
-						local dok = pcall(World.destroy_unit, world, unit)
+						World.destroy_unit(world, unit)
 
-						if dok then
-							progress = true
-						end
+						progress = true
 					end
 				end
 			end
@@ -560,17 +565,19 @@ function P3D:destroy()
 
 	self._destroyed = true
 
-	pcall(self._clear_subject, self)
-	pcall(self._destroy_lighting, self)
+	set_pending(nil)
 
-	if self.ws then
+	self:_clear_subject()
+	self:_destroy_lighting()
+
+	local ws = self.ws
+
+	self.ws = nil
+
+	if ws and type(ws.destroy) == "function" then
 		crumb("destroy world")
-		pcall(self.ws.destroy, self.ws)
-
-		self.ws = nil
+		ws:destroy()
 	end
-
-	pcall(set_pending, nil)
 end
 
 -----------------------------------------------------------------------
@@ -594,7 +601,17 @@ end
 
 function P3D:_plan(breed)
 	local d = deps
+
+	if type(breed) ~= "table" or type(d) ~= "table" or type(d.MasterItems.get_cached) ~= "function" then
+		return false
+	end
+
 	local defs = d.MasterItems.get_cached()
+
+	if type(defs) ~= "table" then
+		return false
+	end
+
 	local picks = {}
 	local inventory = breed.inventory
 		and d.MinionVisualLoadout.resolve(breed.inventory, nil, nil, breed.name, SPAWN_SEED)
@@ -612,8 +629,10 @@ function P3D:_plan(breed)
 		for i = 1, #names do
 			local slot_name = names[i]
 			local slot = slots[slot_name]
-			local items = slot.items
-			local skip = slot.is_material_override_slot
+			local items = slot and slot.items
+			local skip = type(slot_name) ~= "string"
+				or type(slot) ~= "table"
+				or slot.is_material_override_slot
 				or slot.starts_invisible
 				or type(items) ~= "table"
 				or items.is_material_override_slot
@@ -640,6 +659,10 @@ function P3D:_plan(breed)
 
 	local set = {}
 
+	if type(breed.base_unit) ~= "string" then
+		return false
+	end
+
 	set[breed.base_unit] = true
 
 	if breed.state_machine then
@@ -647,7 +670,11 @@ function P3D:_plan(breed)
 	end
 
 	for i = 1, #picks do
-		pcall(d.ItemPackage.compile_item_dependencies, picks[i].item, defs, set)
+		local item = picks[i].item
+
+		if item and type(item.resource_dependencies) == "table" then
+			d.ItemPackage.compile_item_dependencies(item, defs, set)
+		end
 	end
 
 	local names = {}
@@ -661,12 +688,27 @@ function P3D:_plan(breed)
 	self._picks = picks
 	self._defs = defs
 	self._names = names
+
+	return true
 end
 
 function P3D:_request_packages()
-	local pm = Managers.package
+	local pm = Managers and Managers.package
 	local names = self._names
 	local pkgs, want, wait = self._pkgs, self._want, self._wait
+
+	if
+		type(pm) ~= "table"
+		or type(pm.load) ~= "function"
+		or type(pm.has_loaded) ~= "function"
+		or type(names) ~= "table"
+		or type(pkgs) ~= "table"
+		or type(want) ~= "table"
+		or type(wait) ~= "table"
+	then
+		return false
+	end
+
 	local first = self.breed and self.breed.base_unit
 	local state_machine = self.breed and self.breed.state_machine
 	local requested = 0
@@ -689,9 +731,9 @@ function P3D:_request_packages()
 				end
 			else
 				local prioritize = name == first or name == state_machine
-				local ok, id = pcall(pm.load, pm, name, PACKAGE_REF, nil, prioritize)
+				local id = pm:load(name, PACKAGE_REF, nil, prioritize)
 
-				if ok and id then
+				if id then
 					pkgs[name] = id
 					requested = requested + 1
 
@@ -714,6 +756,8 @@ function P3D:_request_packages()
 		skipped,
 		self:_held_count()
 	))
+
+	return true
 end
 
 function P3D:set_breed(breed_name)
@@ -746,18 +790,14 @@ function P3D:set_breed(breed_name)
 
 	self._guard_set = true
 
-	local pok, perr = pcall(self._plan, self, breed)
-
-	if not pok then
-		return self:_fail("loadout: " .. tostring(perr))
+	if not self:_plan(breed) then
+		return self:_fail("loadout: invalid data")
 	end
 
 	crumb("request packages " .. breed_name)
 
-	local rok, rerr = pcall(self._request_packages, self)
-
-	if not rok then
-		return self:_fail("packages: " .. tostring(rerr))
+	if not self:_request_packages() then
+		return self:_fail("package manager unavailable")
 	end
 end
 
@@ -823,7 +863,23 @@ local function item_units_ok(d, item, defs, breed_name)
 	return true
 end
 
+function P3D:_shading_callback(world, shading_env, viewport, default_env)
+	local ws = self.ws
+
+	if ws and world and type(ws._shading_callback) == "function" then
+		ws:_shading_callback(world, shading_env, viewport, default_env)
+	end
+
+	if shading_env and ShadingEnvironment and type(ShadingEnvironment.set_vector3) == "function" then
+		ShadingEnvironment.set_vector3(shading_env, "outline_color_alpha", Vector3(1, 0.5, 100))
+	end
+end
+
 function P3D:_outline_set_layers(unit, on)
+	if not unit then
+		return
+	end
+
 	for i = 1, #OUTLINE_LAYERS do
 		Unit.set_material_layer(unit, OUTLINE_LAYERS[i], on)
 	end
@@ -832,6 +888,10 @@ function P3D:_outline_set_layers(unit, on)
 end
 
 local function set_outline_colour(unit, vec)
+	if not unit then
+		return
+	end
+
 	for i = 1, #OUTLINE_LAYERS do
 		Unit.set_vector3_for_material(unit, OUTLINE_LAYERS[i], "outline_color", vec)
 	end
@@ -893,11 +953,7 @@ function P3D:set_outline(r, g, b)
 	end
 
 	if self._state == "ready" then
-		local ok, err = pcall(self._apply_outline, self)
-
-		if not ok then
-			crumb("outline error: " .. tostring(err))
-		end
+		self:_apply_outline()
 	end
 end
 
@@ -906,17 +962,17 @@ function P3D:set_yaw(yaw)
 
 	local unit = self.unit
 
-	if unit and self._yaw_applied ~= yaw then
+	if unit and Unit.alive(unit) and self._yaw_applied ~= yaw then
 		self._yaw_applied = yaw
 
-		pcall(Unit.set_local_rotation, unit, 1, Quaternion.axis_angle(Vector3(0, 0, 1), BASE_YAW + yaw))
+		Unit.set_local_rotation(unit, 1, Quaternion.axis_angle(Vector3(0, 0, 1), BASE_YAW + yaw))
 	end
 end
 
 function P3D:_frame()
 	local ws, unit, breed = self.ws, self.unit, self.breed
 
-	if not (ws and unit and breed) then
+	if not (ws and unit and breed) or not Unit.alive(unit) then
 		return
 	end
 
@@ -942,7 +998,9 @@ function P3D:_frame()
 	self.centre_z = centre
 	self.span_z = span
 
-	pcall(ws.set_camera_position, ws, Vector3(0, -dist, centre))
+	if type(ws.set_camera_position) == "function" then
+		ws:set_camera_position(Vector3(0, -dist, centre))
+	end
 end
 
 function P3D:frame()
@@ -958,8 +1016,13 @@ function P3D:set_rect(x, y, w, h, aspect)
 		return
 	end
 
-	pcall(ws.set_viewport_size, ws, w, h)
-	pcall(ws.set_viewport_position, ws, x, y)
+	if type(ws.set_viewport_size) == "function" then
+		ws:set_viewport_size(w, h)
+	end
+
+	if type(ws.set_viewport_position) == "function" then
+		ws:set_viewport_position(x, y)
+	end
 
 	if not self._rect_logged and RESOLUTION_LOOKUP then
 		self._rect_logged = true
@@ -973,7 +1036,7 @@ function P3D:set_rect(x, y, w, h, aspect)
 	end
 
 	if self._state == "ready" then
-		pcall(self._frame, self)
+		self:_frame()
 	end
 end
 
@@ -1002,46 +1065,56 @@ function P3D:_subject_units()
 end
 
 function P3D:_force_highest_lod()
-	pcall(function()
-		local units = self:_subject_units()
-		local groups, objects_pinned, bare = 0, 0, 0
+	local units = self:_subject_units()
+	local groups, objects_pinned, bare = 0, 0, 0
+	local world = self.ws and self.ws:world()
+	local group_select = LODGroup and type(LODGroup.set_static_select) == "function" and LODGroup.set_static_select
+	local group_bv = LODGroup and type(LODGroup.compile_time_bounding_volume) == "function"
+		and LODGroup.compile_time_bounding_volume
+	local group_override = LODGroup and type(LODGroup.override_bounding_volume) == "function"
+		and LODGroup.override_bounding_volume
+	local object_select = LODObject and type(LODObject.set_static_select) == "function" and LODObject.set_static_select
 
-		for i = 1, #units do
-			local unit = units[i]
+	for i = 1, #units do
+		local unit = units[i]
 
-			if unit and Unit.alive(unit) then
-				for j = 1, #LOD_NAMES do
-					local name = LOD_NAMES[j]
-					local group = Unit.has_lod_group(unit, name) and Unit.lod_group(unit, name)
+		if unit and Unit.alive(unit) then
+			for j = 1, #LOD_NAMES do
+				local name = LOD_NAMES[j]
+				local group = Unit.has_lod_group(unit, name) and Unit.lod_group(unit, name)
 
-					if group then
-						groups = groups + 1
+				if group then
+					groups = groups + 1
 
-						pcall(LODGroup.set_static_select, group, 0)
-
-						local bv = LODGroup.compile_time_bounding_volume(group)
-
-						if bv then
-							pcall(LODGroup.override_bounding_volume, group, bv)
-						end
-					elseif Unit.has_lod_object(unit, name) then
-						objects_pinned = objects_pinned + 1
-
-						pcall(LODObject.set_static_select, Unit.lod_object(unit, name), 0)
-					else
-						bare = bare + 1
+					if group_select then
+						group_select(group, 0)
 					end
+
+					local bv = group_bv and group_bv(group)
+
+					if bv and group_override then
+						group_override(group, bv)
+					end
+				elseif Unit.has_lod_object(unit, name) then
+					objects_pinned = objects_pinned + 1
+					local object = Unit.lod_object(unit, name)
+
+					if object and object_select then
+						object_select(object, 0)
+					end
+				else
+					bare = bare + 1
 				end
 			end
 		end
+	end
 
-		if self._settle == LOD_SETTLE_FRAMES then
-			crumb(string.format("lod %d units: %d groups, %d objects, %d without lod",
-				#units, groups, objects_pinned, bare))
-			crumb("world blur " .. tostring(World.get_data(self.ws:world(), "fullscreen_blur"))
-				.. ", texture_quality " .. tostring(GameParameters.texture_quality))
-		end
-	end)
+	if self._settle == LOD_SETTLE_FRAMES then
+		crumb(string.format("lod %d units: %d groups, %d objects, %d without lod",
+			#units, groups, objects_pinned, bare))
+		crumb("world blur " .. tostring(world and World.get_data(world, "fullscreen_blur"))
+			.. ", texture_quality " .. tostring(GameParameters.texture_quality))
+	end
 end
 
 function P3D:_spawn()
@@ -1073,9 +1146,14 @@ function P3D:_spawn()
 
 	local rotation = Quaternion.axis_angle(Vector3(0, 0, 1), BASE_YAW + self._yaw)
 	local spawner = ws:unit_spawner()
-	local ok, unit = pcall(spawner.spawn_unit, spawner, breed.base_unit, Vector3(0, 0, 0), rotation)
 
-	if not ok or not unit then
+	if not spawner or type(spawner.spawn_unit) ~= "function" then
+		return self:_fail("spawn: no unit spawner")
+	end
+
+	local unit = spawner:spawn_unit(breed.base_unit, Vector3(0, 0, 0), rotation)
+
+	if not unit or not Unit.alive(unit) then
 		return self:_fail("spawn: " .. tostring(unit))
 	end
 
@@ -1084,41 +1162,49 @@ function P3D:_spawn()
 
 	local sm = breed.state_machine
 
-	if sm and pm:has_loaded(sm) then
-		pcall(Unit.set_animation_state_machine, unit, sm)
+	if sm and pm:has_loaded(sm) and Unit.alive(unit) then
+		Unit.set_animation_state_machine(unit, sm)
 	end
 
 	local ev = breed.spawn_anim_state
 
-	if ev then
-		pcall(function()
-			if Unit.has_animation_event(unit, ev) then
-				Unit.animation_event(unit, ev)
-			end
-		end)
+	if ev and Unit.alive(unit) and Unit.has_animation_event(unit, ev) then
+		Unit.animation_event(unit, ev)
 	end
 
+	local group_select = LODGroup and type(LODGroup.set_static_select) == "function" and LODGroup.set_static_select
+	local object_select = LODObject and type(LODObject.set_static_select) == "function" and LODObject.set_static_select
 	local lod_group = d.VisualLoadoutLodGroup.try_init_and_fetch_lod_group(unit, "lod")
 	local lod_shadow_group = d.VisualLoadoutLodGroup.try_init_and_fetch_lod_group(unit, "lod_shadow")
 
 	if lod_group then
-		pcall(LODGroup.set_static_select, lod_group, 0)
-	else
-		pcall(function()
-			if Unit.has_lod_object(unit, "lod") then
-				LODObject.set_static_select(Unit.lod_object(unit, "lod"), 0)
-			end
-		end)
+		if group_select then
+			group_select(lod_group, 0)
+		end
+	elseif Unit.has_lod_object(unit, "lod") then
+		local object = Unit.lod_object(unit, "lod")
+
+		if object and object_select then
+			object_select(object, 0)
+		end
 	end
 
 	if lod_shadow_group then
-		pcall(LODGroup.set_static_select, lod_shadow_group, 0)
-	else
-		pcall(function()
-			if Unit.has_lod_object(unit, "lod_shadow") then
-				LODObject.set_static_select(Unit.lod_object(unit, "lod_shadow"), 0)
-			end
-		end)
+		if group_select then
+			group_select(lod_shadow_group, 0)
+		end
+	elseif Unit.has_lod_object(unit, "lod_shadow") then
+		local object = Unit.lod_object(unit, "lod_shadow")
+
+		if object and object_select then
+			object_select(object, 0)
+		end
+	end
+
+	local world = ws:world()
+
+	if not world then
+		return self:_fail("spawn: no world")
 	end
 
 	local attach = {
@@ -1126,7 +1212,7 @@ function P3D:_spawn()
 		from_ui_profile_spawner = false,
 		is_minion = true,
 		force_highest_lod_step = true,
-		world = ws:world(),
+		world = world,
 		character_unit = unit,
 		item_definitions = self._defs,
 		lod_group = lod_group,
@@ -1138,52 +1224,58 @@ function P3D:_spawn()
 	for i = 1, #valid do
 		local pick = valid[i]
 
-		crumb("attach " .. pick.name)
+		if not pick or type(pick.name) ~= "string" or type(pick.item) ~= "table" then
+			crumb("attach skipped " .. tostring(pick and pick.name))
+		else
+			crumb("attach " .. pick.name)
 
-		local iok, item_unit, atts =
-			pcall(d.VisualLoadoutCustomization.spawn_item, pick.item, attach, unit, false, false, false, nil, nil)
+			if type(d.VisualLoadoutCustomization.spawn_item) ~= "function" then
+				crumb("attach skipped " .. pick.name .. ": customizer unavailable")
+			else
+				local item_unit, atts =
+					d.VisualLoadoutCustomization.spawn_item(pick.item, attach, unit, false, false, false, nil, nil)
 
-		if iok and item_unit then
-			local child_units = {}
-			local seen = { [item_unit] = true }
+				if item_unit then
+					local child_units = {}
+					local seen = { [item_unit] = true }
 
-			if type(atts) == "table" then
-				for _, list in pairs(atts) do
-					if type(list) == "table" then
-						for k = 1, #list do
-							local child = list[k]
+					if type(atts) == "table" then
+						for _, list in pairs(atts) do
+							if type(list) == "table" then
+								for k = 1, #list do
+									local child = list[k]
 
-							if child and not seen[child] then
-								seen[child] = true
-								child_units[#child_units + 1] = child
+									if child and not seen[child] then
+										seen[child] = true
+										child_units[#child_units + 1] = child
+									end
+								end
 							end
 						end
 					end
+
+					local part = {
+						unit = item_unit,
+						attachments = child_units,
+						outline = pick.outline,
+					}
+
+					self._parts[#self._parts + 1] = part
+					units[#units + 1] = item_unit
+
+					for j = 1, #child_units do
+						units[#units + 1] = child_units[j]
+					end
+				else
+					crumb("attach failed " .. pick.name .. ": no unit")
 				end
 			end
-
-			local part = {
-				unit = item_unit,
-				attachments = child_units,
-				outline = pick.outline,
-			}
-
-			self._parts[#self._parts + 1] = part
-			units[#units + 1] = item_unit
-
-			for j = 1, #child_units do
-				units[#units + 1] = child_units[j]
-			end
-		else
-			crumb("attach failed " .. pick.name .. ": " .. tostring(item_unit))
 		end
 	end
 
 	self:_frame()
 
 	self:_retire_stale()
-
-	self._freeze_in = FREEZE_ANIM_DELAY
 
 	self._spawned = true
 	self._state = "ready"
@@ -1200,8 +1292,8 @@ end
 -----------------------------------------------------------------------
 
 function P3D:_stream_start(units, attempt)
-	local can_meshes = Unit.force_stream_meshes ~= nil
-	local can_textures = Unit.force_stream_textures ~= nil
+	local can_meshes = type(Unit.force_stream_meshes) == "function"
+	local can_textures = type(Unit.force_stream_textures) == "function"
 	local mesh_timeout = GameParameters.force_stream_mesh_timeout or FORCE_STREAM_TIMEOUT
 	local pending = 0
 	local building = true
@@ -1244,22 +1336,18 @@ function P3D:_stream_start(units, attempt)
 		local unit = units[i]
 
 		if Unit.alive(unit) then
-			pcall(Unit.set_unit_culling, unit, false, true)
+			Unit.set_unit_culling(unit, false, true)
 
 			if can_meshes then
 				pending = pending + 1
 
-				if not pcall(Unit.force_stream_meshes, unit, complete, true, mesh_timeout) then
-					pending = pending - 1
-				end
+				Unit.force_stream_meshes(unit, complete, true, mesh_timeout)
 			end
 
 			if can_textures then
 				pending = pending + 1
 
-				if not pcall(Unit.force_stream_textures, unit, complete, true, FORCE_TEXTURE_TIMEOUT) then
-					pending = pending - 1
-				end
+				Unit.force_stream_textures(unit, complete, true, FORCE_TEXTURE_TIMEOUT)
 			end
 		end
 	end
@@ -1282,8 +1370,6 @@ function P3D:_stream_done(timeout)
 
 	self._streaming = nil
 
-	self._release_hold = math.max(self._release_hold or 0, 30)
-
 	self._state = "ready"
 	self._frames = 0
 
@@ -1293,7 +1379,7 @@ function P3D:_stream_done(timeout)
 	if self._ol_on then
 		self._ol_applied = nil
 
-		pcall(self._apply_outline, self)
+		self:_apply_outline()
 	end
 end
 
@@ -1328,40 +1414,14 @@ function P3D:update(dt, t)
 		end
 
 		if done then
-			local ok, err = pcall(self._spawn, self)
-
-			if not ok then
-				self:_fail("spawn: " .. tostring(err))
-			end
+			self:_spawn()
 		elseif self._load_time > LOAD_TIMEOUT then
 			self:_fail("timed out loading")
 		end
 	end
 
-	if self._freeze_in then
-		self._freeze_in = self._freeze_in - dt
-
-		if self._freeze_in <= 0 then
-			self._freeze_in = nil
-
-			local frozen_unit = self.unit
-
-			if frozen_unit then
-				pcall(function()
-					if Unit.has_animation_state_machine(frozen_unit) then
-						--Unit.disable_animation_state_machine(frozen_unit)
-					end
-				end)
-			end
-		end
-	end
-
-	local ok, err = pcall(self.ws.update, self.ws, dt, t)
-
-	if not ok and not self._update_err then
-		self._update_err = true
-
-		crumb("world update error: " .. tostring(err))
+	if type(self.ws.update) == "function" then
+		self.ws.update(self.ws, dt, t)
 	end
 
 	if self._settle and self._settle > 0 then

@@ -716,7 +716,9 @@ local function handle_animation_event_from_name(unit, event_name)
 end
 
 mod:hook_safe(CLASS.AnimationSystem, "rpc_minion_anim_event", function(self, channel_id, unit_id, event_index)
-	local unit = Managers.state.unit_spawner:unit(unit_id)
+	local state = Managers and Managers.state
+	local unit_spawner = state and state.unit_spawner
+	local unit = unit_spawner and unit_spawner:unit(unit_id)
 
 	if not unit or not mod.enemy_cache[unit] or not Unit.alive(unit) then
 		return

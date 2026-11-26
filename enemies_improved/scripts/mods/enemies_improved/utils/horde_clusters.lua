@@ -6,7 +6,6 @@ local ScriptUnit_has_extension = ScriptUnit.has_extension
 local table_clear = table.clear
 local math_floor = math.floor
 local Unit_alive = Unit.alive
-
 -----------------------------------------------------------------------
 -- Horde clustering helpers
 -----------------------------------------------------------------------
@@ -18,6 +17,10 @@ local INV_HASH_CELL_SIZE = 2 / HASH_CELL_SIZE
 local HORDE_MIN_UNITS_FOR_CLUSTER = fs.hb_horde_clusters_size or 8
 
 local function _build_horde_clusters(units, num_units)
+	local player_pos_vec = Vector3.zero()
+	local pos_vec = Vector3.zero()
+	local bfs_pos = Vector3.zero()
+	local bfs_other_pos = Vector3.zero()
 	local old_rep_of = mod.clusters._old_rep_of
 	table_clear(old_rep_of)
 	for _, _c in ipairs(mod.clusters._horde_clusters) do
@@ -42,7 +45,7 @@ local function _build_horde_clusters(units, num_units)
 		return
 	end
 
-	local player_pos = Unit.world_position(player_unit, 1)
+	local player_pos = Unit.world_position(player_unit, 1, player_pos_vec)
 
 	if num_units < HORDE_MIN_UNITS_FOR_CLUSTER then
 		return
@@ -75,7 +78,7 @@ local function _build_horde_clusters(units, num_units)
 			local tags = breed and breed.tags
 
 			if tags and (tags.horde or tags.roamer) then
-				local wp = Unit.world_position(unit, 1, _pos_vec)
+				local wp = Unit.world_position(unit, 1, pos_vec)
 
 				if wp then
 					local pos_x = wp.x
@@ -140,7 +143,7 @@ local function _build_horde_clusters(units, num_units)
 				queue[#queue] = nil
 
 				local e = mod.enemy_cache[current]
-				local wp = Unit.world_position(current, 1, _bfs_pos)
+				local wp = Unit.world_position(current, 1, bfs_pos)
 
 				if wp then
 					local cx = wp.x
@@ -189,7 +192,7 @@ local function _build_horde_clusters(units, num_units)
 									if not visited[other] then
 										local oe = mod.enemy_cache[other]
 										if oe and oe.breed == breed and mod.detect_alive(other) then
-											local op = Unit.world_position(other, 1, _bfs_other_pos)
+											local op = Unit.world_position(other, 1, bfs_other_pos)
 
 											if op then
 												local odx = op.x - cx
@@ -232,7 +235,7 @@ local function _build_horde_clusters(units, num_units)
 					local best_d = math.huge
 					for _j = 1, #cluster_units do
 						local _u = cluster_units[_j]
-						local _wp = Unit.world_position(_u, 1, _pos_vec)
+						local _wp = Unit.world_position(_u, 1, pos_vec)
 						if _wp then
 							local _dx = _wp.x - player_pos.x
 							local _dy = _wp.y - player_pos.y
