@@ -2799,7 +2799,7 @@ table.insert(localisations_to_add, {
 	},
 	debuffs_abrv_tooltip = {
 		en = "Should the debuff names use abbreviated (shortend) versions if available? \nIf disabled, the full text name will show - with the talent name too. e.g. 'Increased Damage Taken (Soften Them Up)' \nIf enabled, it will be shortened to just the effect e.g. '+ Damage'",
-		ru = "Использоват�� ли сокращённые версии названий ослаблений, если они доступны? При отключении показывается полное название с именем таланта (например, «Увеличенный урон (Ослабить их)»). При включении — только эффект («+ Урон»).",
+		ru = "Использоват���� ли сокращённые версии названий ослаблений, если они доступны? При отключении показывается полное название с именем таланта (например, «Увеличенный урон (Ослабить их)»). При включении — только эффект («+ Урон»).",
 		["zh-cn"] = "开启后使用缩写（如+伤害），关闭则显示完整名称。",
 	},
 	debuffs_combine = {
@@ -3051,7 +3051,7 @@ table.insert(localisations_to_add, {
 	debuff_stack_on_icon_tooltip = {
 		en = "Toggle to move the stacks on top of the debuff icon.",
 		ru = "Пе��емещает количество поверх иконки ослабления.",
-		["zh-cn"] = "将层数数字显示在减益图标上方。",
+		["zh-cn"] = "将层数数字显��在减益图标上方。",
 	},
 	debuff_gap_padding_scale = {
 		en = "Row padding scale",
