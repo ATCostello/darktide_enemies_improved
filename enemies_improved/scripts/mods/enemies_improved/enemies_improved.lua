@@ -497,28 +497,43 @@ end
 
 local fs = mod.frame_settings
 
-mod.on_game_state_changed = function(state, state_name)
-	local pkg = Managers.package
+mod._required_ui_packages = {
+	"packages/ui/views/inventory_view/inventory_view",
+	"packages/ui/views/inventory_weapons_view/inventory_weapons_view",
+	"packages/ui/views/inventory_background_view/inventory_background_view",
+	"packages/ui/views/inventory_weapon_details_view/inventory_weapon_details_view",
+	"packages/ui/hud/player_weapon/player_weapon",
+	"packages/ui/views/inventory_weapon_marks_view/inventory_weapon_marks_view",
+	"packages/ui/views/cosmetics_inspect_view/cosmetics_inspect_view",
+	"packages/ui/views/masteries_overview_view/masteries_overview_view",
+	"packages/ui/views/mastery_view/mastery_view",
+	"packages/ui/views/dlc_purchase_view/dlc_purchase_view",
+	"packages/ui/views/talent_builder_view/ogryn",
+	"packages/ui/views/talent_builder_view/talent_builder_view",
+	"packages/ui/views/expedition_view/expedition_view",
+	"packages/ui/views/character_appearance_view/character_appearance_view",
+}
 
-	pkg:load("packages/ui/views/inventory_view/inventory_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/inventory_weapons_view/inventory_weapons_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/inventory_background_view/inventory_background_view", "enemies_improved", nil, true)
-	pkg:load(
-		"packages/ui/views/inventory_weapon_details_view/inventory_weapon_details_view",
-		"enemies_improved",
-		nil,
-		true
-	)
-	pkg:load("packages/ui/hud/player_weapon/player_weapon", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/inventory_weapon_marks_view/inventory_weapon_marks_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/cosmetics_inspect_view/cosmetics_inspect_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/masteries_overview_view/masteries_overview_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/mastery_view/mastery_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/dlc_purchase_view/dlc_purchase_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/talent_builder_view/ogryn", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/talent_builder_view/talent_builder_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/expedition_view/expedition_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/character_appearance_view/character_appearance_view", "enemies_improved", nil, true)
+mod.ensure_required_ui_packages = function()
+	local packages = mod._required_ui_packages
+
+	for i = 1, #packages do
+		local package_name = packages[i]
+
+		if mod:package_status(package_name) == nil then
+			mod:load_package(package_name)
+		end
+	end
+end
+
+mod.on_game_state_changed = function(state, state_name)
+	mod.ensure_required_ui_packages()
+
+	local editor = mod.editor
+
+	if editor and type(editor.close_all) == "function" then
+		editor.close_all()
+	end
 
 	-- empty caches
 	mod.clear_caches()

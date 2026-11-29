@@ -1,5 +1,7 @@
 local mod = get_mod("enemies_improved")
 
+local ScriptWorld = require("scripts/foundation/utilities/script_world")
+
 local P3D = {}
 P3D.__index = P3D
 
@@ -446,6 +448,16 @@ end
 -- Package ownership
 -----------------------------------------------------------------------
 
+local function _pm_release(pm, id)
+	if type(pm) ~= "table" or type(pm.release) ~= "function" or id == nil then
+		return false
+	end
+
+	pm:release(id)
+
+	return true
+end
+
 function P3D:_retire_stale()
 	local pkgs, want, retire, retired = self._pkgs, self._want, self._retire, self._retired
 	local moved = 0
@@ -461,6 +473,48 @@ function P3D:_retire_stale()
 	if moved > 0 then
 		crumb(string.format("retired %d packages (%d held)", moved, self:_held_count()))
 	end
+end
+
+function P3D:_release_retired_packages()
+	local pkgs, retire, retired, wait = self._pkgs, self._retire, self._retired, self._wait
+	local pm = Managers and Managers.package
+	local released = 0
+
+	for i = #retire, 1, -1 do
+		local name = retire[i]
+		local id = pkgs[name]
+
+		if _pm_release(pm, id) then
+			released = released + 1
+		end
+
+		pkgs[name] = nil
+		retired[name] = nil
+		table.remove(retire, i)
+
+		for j = #wait, 1, -1 do
+			if wait[j] == name then
+				table.remove(wait, j)
+			end
+		end
+	end
+
+	return released
+end
+
+function P3D:_release_all_packages()
+	local pkgs, retire, retired, want, wait = self._pkgs, self._retire, self._retired, self._want, self._wait
+	local pm = Managers and Managers.package
+
+	for name, id in pairs(pkgs) do
+		_pm_release(pm, id)
+		pkgs[name] = nil
+	end
+
+	table.clear(retire)
+	table.clear(retired)
+	table.clear(want)
+	table.clear(wait)
 end
 
 function P3D:_held_count()
@@ -556,6 +610,9 @@ function P3D:_clear_subject()
 	self._yaw_applied = nil
 	self.head_z = nil
 	self._streaming = nil
+
+	self:_retire_stale()
+	self:_release_retired_packages()
 end
 
 function P3D:destroy()
@@ -569,14 +626,27 @@ function P3D:destroy()
 
 	self:_clear_subject()
 	self:_destroy_lighting()
+	self:_release_all_packages()
 
 	local ws = self.ws
 
 	self.ws = nil
 
-	if ws and type(ws.destroy) == "function" then
-		crumb("destroy world")
-		ws:destroy()
+	if ws then
+		local world = type(ws.world) == "function" and ws:world() or nil
+		local level_name = type(ws._level_name) == "string" and ws._level_name or nil
+
+		if world and level_name and type(ScriptWorld.destroy_level) == "function" then
+			crumb("destroy level")
+			ScriptWorld.destroy_level(world, level_name)
+			ws._level = nil
+			ws._level_name = nil
+		end
+
+		if type(ws.destroy) == "function" then
+			crumb("destroy world")
+			ws:destroy()
+		end
 	end
 end
 
