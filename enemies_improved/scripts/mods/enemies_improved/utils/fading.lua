@@ -4,6 +4,24 @@ mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/enemies_improved_l
 local Managers_player = Managers.player
 local Managers_ui = Managers.ui
 local next = next
+local Unit_world_position = Unit.world_position
+local Camera_world_position = Camera.world_position
+local Camera_world_rotation = Camera.world_rotation
+local Quaternion_forward = Quaternion.forward
+local math_sqrt = math.sqrt
+local math_clamp = math.clamp
+local math_abs = math.abs
+local table_sort = table.sort
+
+local DEPTH_THRESHOLD = 0.05
+local MAX_STACK_DIST_SQ = 100
+local MAX_DEPTH_STACK = 100
+local ALIGNMENT_NEAR = 0.96
+local ALIGNMENT_FAR = 0.96
+
+local function _marker_depth_sort(a, b)
+	return a.depth < b.depth
+end
 
 -----------------------------------------------------------------------
 -- Marker Distance * Fade
@@ -22,11 +40,15 @@ mod.apply_marker_fade = function(self)
 	local fs = mod.frame_settings
 	local markers_by_id = mod._markers_by_id
 
+	if not markers_by_id then
+		return
+	end
+
 	local ui_manager = Managers_ui
 	local hud = ui_manager and ui_manager:get_hud()
 	local world_markers = hud and hud._elements and hud:element("HudElementWorldMarkers")
 
-	if not world_markers or not markers_by_id then
+	if not world_markers then
 		return
 	end
 
@@ -45,15 +67,11 @@ mod.apply_marker_fade = function(self)
 		return
 	end
 
-	local sqrt = math.sqrt
-	local clamp = math.clamp
-	local abs = math.abs
+	local cam_pos = Camera_world_position(camera)
+	local cam_rot = Camera_world_rotation(camera)
+	local cam_forward = Quaternion_forward(cam_rot)
 
-	local cam_pos = Camera.world_position(camera)
-	local cam_rot = Camera.world_rotation(camera)
-	local cam_forward = Quaternion.forward(cam_rot)
-
-	local wp = Unit.world_position(player_unit, 1)
+	local wp = Unit_world_position(player_unit, 1)
 	if not wp then
 		return
 	end
@@ -63,13 +81,6 @@ mod.apply_marker_fade = function(self)
 	local fx, fy, fz = cam_forward.x, cam_forward.y, cam_forward.z
 
 	local STACK_FADE_FACTOR = fs.depth_fading_amount or 0.7
-	local DEPTH_THRESHOLD = 0.05
-	local MAX_STACK_DIST_SQ = 100
-	local MAX_DEPTH_STACK = 100
-
-	local ALIGNMENT_NEAR = 0.96
-	local ALIGNMENT_FAR = 0.96
-
 	local global_opacity = fs.global_opacity or 1
 
 	if fs.adjust_ads_opacity then
@@ -80,93 +91,106 @@ mod.apply_marker_fade = function(self)
 
 		if global_opacity > 1 then
 			global_opacity = 1
-		end
-		if global_opacity < 0 then
+		elseif global_opacity < 0 then
 			global_opacity = 0
 		end
 	end
 
-	local marker_list = mod._marker_list or {}
-	mod._marker_list = marker_list
+	local marker_list = mod._marker_list
+	if not marker_list then
+		marker_list = {}
+		mod._marker_list = marker_list
+	end
 
-	for i = #marker_list, 1, -1 do
+	local list_count = #marker_list
+	for i = 1, list_count do
 		marker_list[i] = nil
 	end
 
+	local enemy_cache = mod.enemy_cache
+	local resolved_draw_distance = mod.resolved_draw_distance
+	local detect_alive = mod.detect_alive
+
 	-- BUILD MARKER LIST
-	for marker_id, marker in next, markers_by_id do
-		if marker and marker.unit and mod.detect_alive(marker.unit) then
+	for _, marker in next, markers_by_id do
+		local unit = marker and marker.unit
+		if unit and detect_alive(unit) then
 			local t = marker.type
 			if t == "enemies_improved" or t == "enemy_utility_debuff" then
-				local wp = Unit.world_position(marker.unit, 1)
+				local mwp = Unit_world_position(unit, 1)
+				if mwp then
+					local x, y, z = mwp.x, mwp.y, mwp.z
 
-				local x, y, z = wp.x, wp.y, wp.z
+					local dx = x - px
+					local dy = y - py
+					local dz = z - pz
+					local dist_sq = dx * dx + dy * dy + dz * dz
 
-				local dx = x - px
-				local dy = y - py
-				local dz = z - pz
+					local tx = x - cx
+					local ty = y - cy
+					local tz = z - cz
+					local depth = tx * fx + ty * fy + tz * fz
 
-				local dist_sq = dx * dx + dy * dy + dz * dz
+					local idx = #marker_list + 1
+					local entry = marker_list[idx]
+					if not entry then
+						entry = {}
+						marker_list[idx] = entry
+					end
 
-				local tx = x - cx
-				local ty = y - cy
-				local tz = z - cz
+					entry.marker = marker
+					entry.x, entry.y, entry.z = x, y, z
+					entry.dist_sq = dist_sq
+					entry.depth = depth
 
-				local depth = tx * fx + ty * fy + tz * fz
-
-				local idx = #marker_list + 1
-				local entry = marker_list[idx] or {}
-				entry.marker = marker
-				entry.x, entry.y, entry.z = x, y, z
-				entry.dist_sq = dist_sq
-				entry.depth = depth
-
-				local cache_entry = mod.enemy_cache and mod.enemy_cache[marker.unit]
-				local breed_name = cache_entry and cache_entry.breed_name
-
-				entry.fade_distance = mod.resolved_draw_distance(breed_name)
-
-				marker_list[idx] = entry
+					local cache_entry = enemy_cache and enemy_cache[unit]
+					local breed_name = cache_entry and cache_entry.breed_name
+					entry.fade_distance = resolved_draw_distance(breed_name)
+				end
 			end
 		end
 	end
 
-	-- SORT
-	table.sort(marker_list, function(a, b)
-		return a.depth < b.depth
-	end)
+	local marker_count = #marker_list
+	if marker_count == 0 then
+		return
+	end
+
+	table_sort(marker_list, _marker_depth_sort)
 
 	-- MAIN LOOP
-	for i = 1, #marker_list do
+	for i = 1, marker_count do
 		local data = marker_list[i]
 		local marker = data.marker
 
 		local draw_distance = data.fade_distance or fs.draw_distance
 		local fade_start = draw_distance * 0.9
 		local fade_end = draw_distance
-		local DIST_FADE_START_SQ = fade_start * fade_start
-		local DIST_FADE_END_SQ = fade_end * fade_end
+		local dist_fade_start_sq = fade_start * fade_start
+		local dist_fade_end_sq = fade_end * fade_end
 
 		local fade
+		local dist_sq = data.dist_sq
 
-		if data.dist_sq >= (DIST_FADE_END_SQ - 0.01) then
+		if dist_sq >= (dist_fade_end_sq - 0.01) then
 			fade = 0
-		elseif data.dist_sq > DIST_FADE_START_SQ then
-			local t = (data.dist_sq - DIST_FADE_START_SQ) / (DIST_FADE_END_SQ - DIST_FADE_START_SQ)
+		elseif dist_sq > dist_fade_start_sq then
+			local t = (dist_sq - dist_fade_start_sq) / (dist_fade_end_sq - dist_fade_start_sq)
 			fade = (1 - t) * (1 - t)
 		else
 			fade = 1
 		end
 
 		local depth_fade = 1
+		local data_x, data_y, data_z = data.x, data.y, data.z
+		local data_depth = data.depth
 
 		for j = 1, i - 1 do
 			local front = marker_list[j]
 
-			local dx = front.x - data.x
-			local dy = front.y - data.y
-			local dz = front.z - data.z
-
+			local dx = front.x - data_x
+			local dy = front.y - data_y
+			local dz = front.z - data_z
 			local dist_sq_between = dx * dx + dy * dy + dz * dz
 
 			if dist_sq_between < MAX_STACK_DIST_SQ then
@@ -174,23 +198,21 @@ mod.apply_marker_fade = function(self)
 				local fty = front.y - cy
 				local ftz = front.z - cz
 
-				local dtx = data.x - cx
-				local dty = data.y - cy
-				local dtz = data.z - cz
+				local dtx = data_x - cx
+				local dty = data_y - cy
+				local dtz = data_z - cz
 
 				local front_len_sq = ftx * ftx + fty * fty + ftz * ftz
 				local data_len_sq = dtx * dtx + dty * dty + dtz * dtz
 
 				if front_len_sq > 0 and data_len_sq > 0 then
-					local inv_front_len = 1 / sqrt(front_len_sq)
-					local inv_data_len = 1 / sqrt(data_len_sq)
-
+					local inv_front_len = 1 / math_sqrt(front_len_sq)
+					local inv_data_len = 1 / math_sqrt(data_len_sq)
 					local alignment = (ftx * dtx + fty * dty + ftz * dtz) * (inv_front_len * inv_data_len)
-
-					local depth_delta = data.depth - front.depth
+					local depth_delta = data_depth - front.depth
 
 					if depth_delta > DEPTH_THRESHOLD and depth_delta < MAX_DEPTH_STACK then
-						local t = clamp(depth_delta / MAX_DEPTH_STACK, 0, 1)
+						local t = math_clamp(depth_delta / MAX_DEPTH_STACK, 0, 1)
 						local required_alignment = ALIGNMENT_NEAR + (ALIGNMENT_FAR - ALIGNMENT_NEAR) * t
 
 						if alignment > required_alignment then
@@ -202,27 +224,31 @@ mod.apply_marker_fade = function(self)
 			end
 		end
 
-		local final_alpha = clamp(fade * depth_fade * global_opacity, 0, 1)
+		local final_alpha = math_clamp(fade * depth_fade * global_opacity, 0, 1)
 		local widget = marker.widget
 
 		if widget then
 			if marker.type == "enemies_improved" then
 				marker._ei_fade_alpha = final_alpha
 				widget.alpha_multiplier = (marker.alpha_multiplier or 1) * final_alpha
-			elseif abs((marker._last_alpha or 1) - final_alpha) >= 0.02 then
+			elseif math_abs((marker._last_alpha or 1) - final_alpha) >= 0.02 then
 				marker._last_alpha = final_alpha
 				marker.alpha_multiplier = final_alpha
 
-				if widget.style then
-					for key, style_data in next, widget.style do
+				local style = widget.style
+				if style then
+					for key, style_data in next, style do
 						if key ~= "damage_numbers" then
-							if style_data.default_alpha then
-								local a = style_data.default_alpha * final_alpha
-								if style_data.color then
-									style_data.color[1] = a
+							local default_alpha = style_data.default_alpha
+							if default_alpha then
+								local a = default_alpha * final_alpha
+								local color = style_data.color
+								if color then
+									color[1] = a
 								end
-								if style_data.text_color then
-									style_data.text_color[1] = a
+								local text_color = style_data.text_color
+								if text_color then
+									text_color[1] = a
 								end
 							end
 						end

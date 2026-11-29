@@ -11,7 +11,6 @@ local ScriptUnit_extension = ScriptUnit.extension
 local ScriptUnit_has_extension = ScriptUnit.has_extension
 local table_clear = table.clear
 local table_remove = table.remove
-local table_index_of = table.index_of
 local math_lerp = math.lerp
 local math_min = math.min
 local math_max = math.max
@@ -140,6 +139,9 @@ local _enemy_units_temp = {}
 local _last_enemy_index = 0
 local _horde_units_all = {}
 local _cull_cells = {}
+local _scan_player_pos_vec = Vector3.zero()
+local _scan_pos_vec = Vector3.zero()
+local _update_player_pos_vec = Vector3.zero()
 
 local CULL_CELL_SIZE = 1
 local INV_CULL_CELL = 1 / CULL_CELL_SIZE
@@ -287,22 +289,7 @@ mod.store_enemy_position = function(entry, x, y, z)
 	return pos
 end
 
-local function _refresh_enemy_position(unit, entry)
-	local pos_vec = Vector3.zero()
-	local pos = Unit.world_position(unit, 1, pos_vec)
 
-	if not pos then
-		return nil
-	end
-
-	local px = pos.x
-	local py = pos.y
-	local pz = pos.z
-
-	mod.store_enemy_position(entry, px, py, pz)
-
-	return px, py, pz
-end
 
 local function _register_enemy(unit)
 	if _enemy_list_index[unit] ~= nil then
@@ -1220,9 +1207,6 @@ mod.query_broadphase_covered = function(broadphase, from_pos, radius, results, s
 end
 
 mod.scan_enemies = function()
-	local player_pos_vec = Vector3.zero()
-	local pos_vec = Vector3.zero()
-
 	table_clear(_horde_units_all)
 	_recycle_cull_cells()
 
@@ -1238,7 +1222,7 @@ mod.scan_enemies = function()
 
 	mod.set_is_ads(player_unit)
 
-	local current_pos = Unit.world_position(player_unit, 1, player_pos_vec)
+	local current_pos = Unit.world_position(player_unit, 1, _scan_player_pos_vec)
 
 	if not current_pos then
 		return
@@ -1343,7 +1327,7 @@ mod.scan_enemies = function()
 		local unit = results[i]
 
 		if unit and HEALTH_ALIVE[unit] and Unit_alive(unit) then
-			local pos = Unit.world_position(unit, 1, pos_vec)
+			local pos = Unit.world_position(unit, 1, _scan_pos_vec)
 
 			if pos then
 				local edx = current_pos.x - pos.x
@@ -1406,7 +1390,7 @@ mod.scan_enemies = function()
 			-------------------------
 
 			if not pos then
-				pos = Unit.world_position(unit, 1, pos_vec)
+				pos = Unit.world_position(unit, 1, _scan_pos_vec)
 				if not pos then
 					goto skip_breed
 				end
@@ -1995,6 +1979,13 @@ mod.clear_caches = function()
 		table_clear(mod.hit_positions)
 	end
 
+	if mod.latest_damaged_enemies then
+		table_clear(mod.latest_damaged_enemies)
+	end
+	if mod.latest_damaged_enemies_set then
+		table_clear(mod.latest_damaged_enemies_set)
+	end
+
 	table_clear(_enemy_list)
 	table_clear(_enemy_list_index)
 	table_clear(_enemy_units_temp)
@@ -2177,8 +2168,6 @@ mod.do_tagged_scan = function(candidates, candidate_count)
 end
 
 mod.update_enemies = function(dt, t)
-	local player_pos_vec = Vector3.zero()
-
 	mod.scan_enemies()
 
 	local cache = mod.enemy_cache
@@ -2222,7 +2211,7 @@ mod.update_enemies = function(dt, t)
 	local player_pos = nil
 
 	if player_unit and Unit_alive(player_unit) then
-		player_pos = Unit.world_position(player_unit, 1, player_pos_vec)
+		player_pos = Unit.world_position(player_unit, 1, _update_player_pos_vec)
 	end
 
 	local outlines_enable = fs.outlines_enable

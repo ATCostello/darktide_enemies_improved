@@ -79,10 +79,6 @@ local math_floor = math.floor
 
 local string_format = string.format
 local table_remove = table.remove
-local table_insert = table.insert
-local table_contains = table.contains
-local table_index_of = table.index_of
-local table_clone = table.clone
 local next = next
 
 -----------------------------------------------------------------------
@@ -139,6 +135,7 @@ local armor_type_string_lookup = {
 }
 
 mod.latest_damaged_enemies = {}
+mod.latest_damaged_enemies_set = mod.latest_damaged_enemies_set or {}
 
 local function healthbar_enabled_for(unit, breed, breed_type, t)
 	local enemy_individual = breed and breed.name
@@ -243,9 +240,7 @@ local function was_crit(extension)
 	return was_crit or false
 end
 
-local function format_number(n)
-	return tostring(n):gsub("%.", ",")
-end
+
 
 local function get_text_option(content, option)
 	if not option or option == "nothing" then
@@ -1750,16 +1745,26 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 
 		if show_damage_number then
 			if fs.hb_damage_show_only_latest then
+				local latest = mod.latest_damaged_enemies
+				local latest_set = mod.latest_damaged_enemies_set
+				local max_latest = fs.hb_damage_show_only_latest_value or 1
+
+				if max_latest < 1 then
+					max_latest = 1
+				end
+
 				if healthbar_enabled_for(unit, breed, breed_type, t) then
-					-- add new unit to the end
-					if not table_contains(mod.latest_damaged_enemies, unit) then
-						table_insert(mod.latest_damaged_enemies, unit)
+					if not latest_set[unit] then
+						latest[#latest + 1] = unit
+						latest_set[unit] = true
 					end
 				end
 
-				-- remove oldest entries if we exceed the limit
-				while #mod.latest_damaged_enemies > fs.hb_damage_show_only_latest_value do
-					table_remove(mod.latest_damaged_enemies, 1)
+				while #latest > max_latest do
+					local removed = table_remove(latest, 1)
+					if removed then
+						latest_set[removed] = nil
+					end
 				end
 			end
 
@@ -1828,7 +1833,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 
 	-- remove after dps check / widget removal delay!
 	if not is_alive and (not marker.health_fraction or marker.health_fraction == 0) then
-		local dead_window = math.max(fs.damage_number_duration or 0, fs.widget_removal_delay or 0)
+		local dead_window = math_max(fs.damage_number_duration or 0, fs.widget_removal_delay or 0)
 		if time_since_last_damage > dead_window then
 			content.draw_hb = false
 			mod.enemy_healthbars[unit] = nil
@@ -1897,7 +1902,8 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	end
 
 	if fs.hb_damage_show_only_latest then
-		if table_contains(mod.latest_damaged_enemies, unit) then
+		local latest_set = mod.latest_damaged_enemies_set
+		if latest_set and latest_set[unit] then
 			if is_alive and healthbar_enabled_for(unit, breed, breed_type, t) then
 				content.draw_hb = true
 			else

@@ -2,6 +2,9 @@ local mod = get_mod("enemies_improved")
 local fs = mod.frame_settings
 local UIRenderer = require("scripts/managers/ui/ui_renderer")
 
+local Camera_world_to_screen = Camera.world_to_screen
+local UIRenderer_draw_text = UIRenderer.draw_text
+
 local template = {}
 local damage_number_types = table.enum("readable", "floating", "flashy")
 
@@ -101,11 +104,13 @@ local function _flashy_damage_number_function(
 			ui_content.breed and ui_content.breed.base_height * 40 * fs.damage_number_y_offset
 			or 100 * fs.damage_number_y_offset
 		) * (ui_content.scale or 1)
-		if damage_number.hit_world_position and ui_content.player_camera and ui_content._marker_world_pos then
+		local hit_world_position = damage_number.hit_world_position
+		local player_camera = ui_content.player_camera
+		local marker_world_pos = ui_content._marker_world_pos
+		if hit_world_position and player_camera and marker_world_pos then
 			local inv_scale = ui_renderer.inverse_scale
-			local camera = ui_content.player_camera
-			local hit_w2s = Camera.world_to_screen(camera, damage_number.hit_world_position:unbox())
-			local marker_w2s = Camera.world_to_screen(camera, ui_content._marker_world_pos:unbox())
+			local hit_w2s = Camera_world_to_screen(player_camera, hit_world_position:unbox())
+			local marker_w2s = Camera_world_to_screen(player_camera, marker_world_pos:unbox())
 			start_x = x_position + (hit_w2s[1] - marker_w2s[1]) * inv_scale
 			start_y = y_position + (hit_w2s[2] - marker_w2s[2]) * inv_scale + hb_off_y
 		else
@@ -208,7 +213,7 @@ local function _flashy_damage_number_function(
 			+ (float_right and time * float_value or time * -float_value)
 			- (not float_right and font_size * 0.5 or 0)
 
-		UIRenderer.draw_text(ui_renderer, text, font_size, font_type, position, size, text_color, {})
+		UIRenderer_draw_text(ui_renderer, text, font_size, font_type, position, size, text_color, {})
 	end
 
 	position[3] = z_position
@@ -320,11 +325,13 @@ local function _floating_damage_number_function(
 			or 100 * fs.damage_number_y_offset
 		) * (ui_content.scale or 1)
 
-		if damage_number.hit_world_position and ui_content.player_camera and ui_content._marker_world_pos then
+		local hit_world_position = damage_number.hit_world_position
+		local player_camera = ui_content.player_camera
+		local marker_world_pos = ui_content._marker_world_pos
+		if hit_world_position and player_camera and marker_world_pos then
 			local inv_scale = ui_renderer.inverse_scale
-			local camera = ui_content.player_camera
-			local hit_w2s = Camera.world_to_screen(camera, damage_number.hit_world_position:unbox())
-			local marker_w2s = Camera.world_to_screen(camera, ui_content._marker_world_pos:unbox())
+			local hit_w2s = Camera_world_to_screen(player_camera, hit_world_position:unbox())
+			local marker_w2s = Camera_world_to_screen(player_camera, marker_world_pos:unbox())
 			start_x = x_position + (hit_w2s[1] - marker_w2s[1]) * inv_scale
 			start_y = y_position + (hit_w2s[2] - marker_w2s[2]) * inv_scale
 		else
@@ -335,7 +342,7 @@ local function _floating_damage_number_function(
 		position[2] = start_y - 15 * time
 		position[1] = start_x
 
-		UIRenderer.draw_text(ui_renderer, text, font_size, font_type, position, size, text_color, {})
+		UIRenderer_draw_text(ui_renderer, text, font_size, font_type, position, size, text_color, {})
 	end
 
 	position[3] = z_position
@@ -447,7 +454,7 @@ local function _render_readable_damage_number(
 		position[2] = y_position
 		position[3] = z_position + current_order
 
-		UIRenderer.draw_text(ui_renderer, text, font_size, font_type, position, size, text_color, {})
+		UIRenderer_draw_text(ui_renderer, text, font_size, font_type, position, size, text_color, {})
 	end
 
 	position[3] = z_position
