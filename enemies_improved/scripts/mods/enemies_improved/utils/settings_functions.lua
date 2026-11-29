@@ -771,6 +771,8 @@ mod.on_setting_changed = function(setting_id)
 end
 
 mod._on_setting_changed_impl = function(setting_id)
+	mod.build_frame_settings()
+
 	local fs = mod.frame_settings
 
 	if setting_id == "debuff_toggles" then
@@ -813,6 +815,7 @@ mod._on_setting_changed_impl = function(setting_id)
 	end
 
 	mod.update_settings_values(setting_id)
+	mod.build_frame_settings()
 
 	local reset_string = "reset_type_to_default"
 	local reset_setting_id = reset_string:gsub("_type_", "_" .. selected_enemy_type .. "_")

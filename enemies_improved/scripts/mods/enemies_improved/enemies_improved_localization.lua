@@ -2533,6 +2533,41 @@ table.insert(localisations_to_add, {
 		ru = "Выберите цвет для полоски стойкости.",
 		["zh-cn"] = "设置坚韧条颜色。",
 	},
+	vanguard_shield_bar_enable = {
+		en = "Vanguard Shield Bar",
+		ru = "Полоска щита авангарда",
+		["zh-cn"] = "先锋盾条",
+	},
+	vanguard_shield_bar_enable_tooltip = {
+		en = "Shows a small shield health bar directly under the healthbar of vanguard enemies.",
+		ru = "Показывает маленькую полоску здоровья щита прямо под полоской здоровья авангарда.",
+		["zh-cn"] = "在先锋敌人血条正下方显示小型护盾条。",
+	},
+	vanguard_shield_bar_colour_A = {
+		en = "Shield Bar: Alpha",
+		ru = "Полоска щита: Альфа",
+		["zh-cn"] = "盾条：透明度",
+	},
+	vanguard_shield_bar_colour_R = {
+		en = "Shield Bar: Red",
+		ru = "Полоска щита: Красный",
+		["zh-cn"] = "盾条：红",
+	},
+	vanguard_shield_bar_colour_G = {
+		en = "Shield Bar: Green",
+		ru = "Полоска щита: Зелёный",
+		["zh-cn"] = "盾条：绿",
+	},
+	vanguard_shield_bar_colour_B = {
+		en = "Shield Bar: Blue",
+		ru = "Полоска щита: Синий",
+		["zh-cn"] = "盾条：蓝",
+	},
+	vanguard_shield_bar_colour_tooltip = {
+		en = "Select the ARGB colour for the vanguard shield bar.",
+		ru = "Выберите цвет ARGB для полоски щита авангарда.",
+		["zh-cn"] = "设置先锋盾条的ARGB颜色。",
+	},
 	toughness_colour_R = {
 		en = "Toughness Bar: Red",
 		ru = "Полоска стойкости: Красный",
@@ -4253,6 +4288,11 @@ local insert_editor_localisation = function(localisation_table)
 			en = "Toughness",
 			ru = "Живучесть",
 			["zh-cn"] = "坚韧度",
+		},
+		ei_sec_vanguard_shield = {
+			en = "Vanguard shield",
+			ru = "Щит авангарда",
+			["zh-cn"] = "先锋护盾",
 		},
 		ei_sec_hordes = {
 			en = "Hordes",

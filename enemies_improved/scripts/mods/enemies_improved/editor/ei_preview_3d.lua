@@ -11,6 +11,7 @@ local PACKAGE_REF = "enemies_improved_preview"
 local WORLD_LAYER = 35
 local CAMERA_FOV = 30
 local FRAME_FILL = 1.375
+local PREVIEW_ZOOM = 1.2
 local FRAME_CENTRE = 0.52
 local GUARD_FRAMES = 30
 local LOAD_TIMEOUT = 30
@@ -1063,6 +1064,7 @@ function P3D:_frame()
 	local width = height * (base_h > 2.3 and 0.9 or 0.6)
 
 	span = math.max(span, (width * 1.15) / math.max(self.aspect, 0.2))
+	span = span * PREVIEW_ZOOM
 
 	local centre = height * FRAME_CENTRE
 	local dist = (span * 0.5) / tan_half
@@ -1302,8 +1304,6 @@ function P3D:_spawn()
 		world = world,
 		character_unit = unit,
 		item_definitions = self._defs,
-		lod_group = lod_group,
-		lod_shadow_group = lod_shadow_group,
 	}
 
 	local units = { unit }

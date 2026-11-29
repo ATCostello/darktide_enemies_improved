@@ -279,6 +279,8 @@ PAGE.healthbars = function(B, S)
 	if tough then
 		tough.label = LOC("ei_lbl_toughness_colour")
 	end
+	B.sub("ei_sec_vanguard_shield")
+	B.settings({ "vanguard_shield_bar_enable", "vanguard_shield_bar_colour_rgb" }, HB)
 	B.sub("ei_sec_text_lines")
 	B.settings({
 		"hb_enable_text", "hb_text_alignment",

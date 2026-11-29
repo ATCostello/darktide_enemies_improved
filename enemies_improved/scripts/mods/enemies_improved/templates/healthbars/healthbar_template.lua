@@ -600,6 +600,14 @@ local function apply_breed_style(widget, breed, breed_type, scale)
 	style.current_toughness_electric.color[3] = fs.toughness_colour[3]
 	style.current_toughness_electric.color[4] = fs.toughness_colour[4]
 
+	local shield_style = style.current_vanguard_shield
+
+	if shield_style and fs.vanguard_shield_bar_colour then
+		for i = 1, 4 do
+			shield_style.color[i] = fs.vanguard_shield_bar_colour[i]
+		end
+	end
+
 	local bar_color = mod.BREED_COLOURS and mod.BREED_COLOURS[breed_type]
 		or mod.BREED_COLOURS and mod.BREED_COLOURS.melee_horde
 		or { 255, 255, 0, 0 }
@@ -1176,6 +1184,9 @@ template.on_enter = function(widget, marker, template)
 
 	content.health_extension = ScriptUnit_has_extension(unit, "health_system")
 	content.toughness_extension = ScriptUnit_has_extension(unit, "toughness_system")
+	content.shield_extension = ScriptUnit_has_extension(unit, "shield_system")
+		and ScriptUnit_extension(unit, "shield_system")
+		or nil
 
 	local state = Managers and Managers.state
 	local mission = state and state.mission
@@ -1195,6 +1206,60 @@ local function _get_network_values(game_session, game_object_id)
 	local max_toughness = GameSession.game_object_field(game_session, game_object_id, "toughness")
 
 	return toughness_damage, max_toughness
+end
+
+local function _get_shield_values(unit, shield_extension)
+	if not unit or not Unit.alive(unit) then
+		return 0, 0
+	end
+
+	local current_shield
+	local max_shield
+	local state = Managers and Managers.state
+	local game_session_manager = state and state.game_session
+	local game_session = game_session_manager and game_session_manager.game_session and game_session_manager:game_session()
+	local unit_spawner = state and state.unit_spawner
+	local game_object_id = unit_spawner and unit_spawner.game_object_id and unit_spawner:game_object_id(unit)
+	local game_object_field = GameSession and GameSession.game_object_field
+
+	if game_object_field and game_session and game_object_id then
+		current_shield = game_object_field(game_session, game_object_id, "shield_health")
+		max_shield = game_object_field(game_session, game_object_id, "shield_max_health")
+	end
+
+	local is_blocking
+	local extension_deleted = type(shield_extension) == "table" and rawget(shield_extension, "__deleted") or false
+
+	if type(shield_extension) == "table" and not extension_deleted then
+		local game_object_data = rawget(shield_extension, "_game_object_data")
+		local health = rawget(shield_extension, "_health")
+
+		if current_shield == nil and game_object_data then
+			current_shield = game_object_data.shield_health
+		end
+
+		if current_shield == nil then
+			current_shield = health
+		end
+
+		if max_shield == nil then
+			max_shield = game_object_data and game_object_data.shield_max_health or health
+		end
+
+		if type(shield_extension.is_blocking) == "function" then
+			is_blocking = shield_extension:is_blocking()
+		end
+	end
+
+	if
+		max_shield
+		and max_shield > 0
+		and ((current_shield == nil and not extension_deleted) or (current_shield and current_shield <= 0 and is_blocking))
+	then
+		current_shield = max_shield
+	end
+
+	return current_shield or 0, max_shield or 0
 end
 
 -----------------------------------------------------------------------
@@ -1386,6 +1451,23 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	content.max_toughness = toughness_max
 	content.current_toughness = toughness_current
 	content.toughness_fraction = toughness_fraction
+
+	local shield_current = 0
+	local shield_max = 0
+	local shield_fraction = 0
+	local show_vanguard_shield = fs.vanguard_shield_bar_enable and content._breed_type == "shield"
+
+	if show_vanguard_shield then
+		shield_current, shield_max = _get_shield_values(unit, content.shield_extension)
+
+		if shield_max > 0 then
+			shield_fraction = math_clamp(shield_current / shield_max, 0, 1)
+		end
+	end
+
+	content.max_shield = shield_max
+	content.current_shield = shield_current
+	content.show_vanguard_shield = show_vanguard_shield and shield_fraction > 0
 
 	-------------------------------------------------------------------
 	-- Horde clusters
@@ -1729,6 +1811,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	content.health_fraction = health_fraction
 	content.health_ghost_fraction = health_ghost_fraction
 	content.toughness_fraction = toughness_fraction
+	content.shield_fraction = shield_fraction
 	content.health_current = health_current
 	content.health_max = health_max
 	content.health_percent = health_percent

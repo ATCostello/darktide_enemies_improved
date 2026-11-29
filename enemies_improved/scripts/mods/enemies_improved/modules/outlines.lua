@@ -553,24 +553,21 @@ mod.update_enemy_outlines = function(entry, player_unit)
 
 	local breed = entry.breed
 	local breed_name = breed and breed.name
-	if breed_name then
-		local dist_enabled = fs.breed_outline_dist_enabled[breed_name]
-		if dist_enabled then
-			local max_dist = fs.breed_outline_dist_value[breed_name] or 30
-			local player_pos = POSITION_LOOKUP[player_unit]
-			local unit_pos = POSITION_LOOKUP[unit]
-			if player_pos and unit_pos then
-				local dx = player_pos.x - unit_pos.x
-				local dy = player_pos.y - unit_pos.y
-				local dz = player_pos.z - unit_pos.z
-				local dist_sq = dx * dx + dy * dy + dz * dz
-				if dist_sq > max_dist * max_dist then
-					mod.disable_enemy_outlines(unit, entry)
-					mod.remove_alert_outline(entry)
-					mod.remove_stagger_outline(entry)
-					return
-				end
-			end
+	local max_dist = mod.resolved_outline_distance(breed_name)
+	local player_pos = POSITION_LOOKUP[player_unit]
+	local unit_pos = POSITION_LOOKUP[unit]
+
+	if player_pos and unit_pos then
+		local dx = player_pos.x - unit_pos.x
+		local dy = player_pos.y - unit_pos.y
+		local dz = player_pos.z - unit_pos.z
+		local dist_sq = dx * dx + dy * dy + dz * dz
+
+		if dist_sq > max_dist * max_dist then
+			mod.disable_enemy_outlines(unit, entry)
+			mod.remove_alert_outline(entry)
+			mod.remove_stagger_outline(entry)
+			return
 		end
 	end
 

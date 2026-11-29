@@ -60,6 +60,7 @@ local MAX_HEALTH_BY_TYPE = {
 	monster = 15000,
 }
 local TOUGHNESS_TYPES = { captain = true, monster = true }
+local SHIELD_TYPES = { shield = true }
 
 local ICON_TEXTURES = {
 	"content/ui/textures/frames/horde/hex_frame_horde",
@@ -774,6 +775,8 @@ function Preview:_reset_scenario()
 	self._hp = max
 	self._tough_max = TOUGHNESS_TYPES[self._type] and max * 0.3 or 0
 	self._tough = self._tough_max
+	self._shield_max = SHIELD_TYPES[self._type] and max * 0.4 or 0
+	self._shield = self._shield_max
 
 	local HB = self._HB
 
@@ -830,6 +833,13 @@ function Preview:_hit(ev, t)
 	local max = self._max_hp or 1
 	local damage = math_floor(ev.frac * max)
 	local rest = damage
+
+	if self._shield > 0 then
+		local absorbed = math_min(rest, self._shield)
+
+		self._shield = self._shield - absorbed
+		rest = rest - absorbed
+	end
 
 	if self._tough > 0 then
 		local absorbed = math_min(rest, self._tough)
@@ -896,29 +906,39 @@ function Preview:_outline_colour(fs)
 		end
 	end
 
-	if flags.tagged then
-		local c = self._tag_rgb
-
-		if c and c[1] and c[2] and c[3] and c[4] then
-			return c[2] * (c[1] / 255), c[3] * (c[1] / 255), c[4] * (c[1] / 255)
-		else
-			return 255, 255, 255
-		end
-	end
-
 	local outline = self._res and self._res.outline
 
-	if outline and outline.on and outline.rgb then
-		local c = outline.rgb
+	local function ei_colour()
+		if outline and outline.on and outline.rgb then
+			local c = outline.rgb
 
-		if c and c[1] and c[2] and c[3] and c[4] then
-			return c[2] * (c[1] / 255), c[3] * (c[1] / 255), c[4] * (c[1] / 255)
-		else
+			if c and c[1] and c[2] and c[3] and c[4] then
+				return c[2] * (c[1] / 255), c[3] * (c[1] / 255), c[4] * (c[1] / 255)
+			end
+
 			return 255, 255, 255
 		end
 	end
 
-	return nil
+	local function tag_colour()
+		if flags.tagged then
+			local c = self._tag_rgb
+
+			if c and c[1] and c[2] and c[3] and c[4] then
+				return c[2] * (c[1] / 255), c[3] * (c[1] / 255), c[4] * (c[1] / 255)
+			end
+
+			return 255, 255, 255
+		end
+	end
+
+	local r, g, b = tag_colour()
+
+	if not r then
+		r, g, b = ei_colour()
+	end
+
+	return r, g, b
 end
 
 function Preview:_tick_outline(fs)
@@ -1252,6 +1272,10 @@ function Preview:_tick_widget(dt, t)
 	c.max_toughness = self._tough_max
 	c.current_toughness = self._tough
 	c.toughness_fraction = self._tough_max > 0 and self._tough / self._tough_max or 0
+	c.max_shield = self._shield_max
+	c.current_shield = self._shield
+	c.shield_fraction = self._shield_max > 0 and self._shield / self._shield_max or 0
+	c.show_vanguard_shield = self._shield_max > 0
 
 	local bar = self._bar
 	local health_fraction, ghost_fraction = percent, percent

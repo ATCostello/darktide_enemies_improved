@@ -9,32 +9,18 @@ local EnemyMarkersTemplate = mod:io_dofile("enemies_improved/scripts/mods/enemie
 local EnemyDebuffTemplate = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/templates/debuff_template")
 local ScriptUnit_extension = ScriptUnit.extension
 
-local function refresh_marker_distance(template, breed)
+local function refresh_marker_distance(template)
 	local broadphase = fs.draw_distance_broadphase or fs.draw_distance
 
 	if broadphase and template.max_distance ~= broadphase then
 		template.max_distance = broadphase
 	end
 
-	local draw_distance = fs.draw_distance
-
-	if breed then
-		local breed_name = breed.name
-
-		if breed_name and fs.breed_dist_enabled and fs.breed_dist_enabled[breed_name] then
-			local individual_distance = fs.breed_dist_value and fs.breed_dist_value[breed_name]
-
-			if individual_distance then
-				draw_distance = individual_distance
-			end
-		end
-	end
-
 	local fade_settings = template.fade_settings
 
-	if fade_settings and draw_distance and fade_settings.distance_max ~= draw_distance then
-		fade_settings.distance_max = draw_distance
-		fade_settings.distance_min = draw_distance - template.evolve_distance * 2
+	if fade_settings and broadphase and fade_settings.distance_max ~= broadphase then
+		fade_settings.distance_max = broadphase
+		fade_settings.distance_min = broadphase - template.evolve_distance * 2
 	end
 end
 
@@ -201,7 +187,7 @@ template.on_enter = function(widget, marker, template)
 
 	template.position_offset = { 0, 0, y_offset }
 
-	refresh_marker_distance(template, breed)
+	refresh_marker_distance(template)
 
 	local check_los = fs.check_line_of_sight
 
@@ -272,6 +258,19 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 		marker.alpha_multiplier = 0
 		widget.alpha_multiplier = 0
 		return
+	end
+
+	if alive and distance then
+		local cache_entry = mod.enemy_cache and mod.enemy_cache[unit]
+		local breed_name = (breed and breed.name) or (cache_entry and cache_entry.breed_name)
+
+		if distance > mod.resolved_draw_distance(breed_name) then
+			marker.draw = false
+			marker.alpha_multiplier = 0
+			widget.alpha_multiplier = 0
+			widget._next_update = t + fs.off_screen_throttle_rate
+			return
+		end
 	end
 
 	local aimed_filter = fs.markers_show_only_aimed
@@ -368,7 +367,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 		widget._next_update = t + fs.general_throttle_rate * 2
 	end
 
-	refresh_marker_distance(template, breed)
+	refresh_marker_distance(template)
 
 	local check_los = fs.check_line_of_sight
 
@@ -400,7 +399,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 
 	marker.draw = visible
 
-	marker.block_fade_settings = not fs.enable_depth_fading
+	marker.block_fade_settings = true
 
 	if visible and not content._ei_scale_snapped then
 		local snap_scale = marker.scale or 1

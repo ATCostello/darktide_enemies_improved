@@ -62,8 +62,6 @@ mod.apply_marker_fade = function(self)
 	local cx, cy, cz = cam_pos.x, cam_pos.y, cam_pos.z
 	local fx, fy, fz = cam_forward.x, cam_forward.y, cam_forward.z
 
-	local draw_distance_base = fs.draw_distance
-
 	local STACK_FADE_FACTOR = fs.depth_fading_amount or 0.7
 	local DEPTH_THRESHOLD = 0.05
 	local MAX_STACK_DIST_SQ = 100
@@ -123,17 +121,10 @@ mod.apply_marker_fade = function(self)
 				entry.dist_sq = dist_sq
 				entry.depth = depth
 
-				local draw_distance = draw_distance_base
-				local cache_entry = mod.enemy_cache[marker.unit]
-				if cache_entry and cache_entry.breed_name then
-					if fs.breed_dist_enabled[cache_entry.breed_name] then
-						local ind_dist = fs.breed_dist_value[cache_entry.breed_name]
-						if ind_dist then
-							draw_distance = ind_dist
-						end
-					end
-				end
-				entry.fade_distance = draw_distance
+				local cache_entry = mod.enemy_cache and mod.enemy_cache[marker.unit]
+				local breed_name = cache_entry and cache_entry.breed_name
+
+				entry.fade_distance = mod.resolved_draw_distance(breed_name)
 
 				marker_list[idx] = entry
 			end
@@ -150,7 +141,7 @@ mod.apply_marker_fade = function(self)
 		local data = marker_list[i]
 		local marker = data.marker
 
-		local draw_distance = data.fade_distance or draw_distance_base
+		local draw_distance = data.fade_distance or fs.draw_distance
 		local fade_start = draw_distance * 0.9
 		local fade_end = draw_distance
 		local DIST_FADE_START_SQ = fade_start * fade_start

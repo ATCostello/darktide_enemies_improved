@@ -352,18 +352,10 @@ local function _is_horde_from_breed(unit, breed)
 	return true
 end
 
-local function _get_enemy_max_dist_sq(entry, base_dist_sq, breed_dist_enabled, breed_dist_value)
-	local breed_name = entry.breed_name
+local function _get_enemy_max_dist_sq(entry)
+	local distance = mod.resolved_draw_distance(entry and entry.breed_name)
 
-	if breed_name and breed_dist_enabled[breed_name] then
-		local distance = breed_dist_value[breed_name]
-
-		if distance then
-			return distance * distance
-		end
-	end
-
-	return base_dist_sq
+	return distance * distance
 end
 
 local _active_special_outlines = {}
@@ -511,7 +503,6 @@ mod._required_ui_packages = {
 	"packages/ui/views/talent_builder_view/ogryn",
 	"packages/ui/views/talent_builder_view/talent_builder_view",
 	"packages/ui/views/expedition_view/expedition_view",
-	"packages/ui/views/character_appearance_view/character_appearance_view",
 }
 
 mod.ensure_required_ui_packages = function()
@@ -522,6 +513,24 @@ mod.ensure_required_ui_packages = function()
 
 		if mod:package_status(package_name) == nil then
 			mod:load_package(package_name)
+		end
+	end
+end
+
+mod.release_required_ui_packages = function()
+	local packages = mod._required_ui_packages
+	local status = mod.package_status
+	local unload = mod.unload_package
+
+	if type(status) ~= "function" or type(unload) ~= "function" then
+		return
+	end
+
+	for i = 1, #packages do
+		local package_name = packages[i]
+
+		if status(mod, package_name) ~= nil then
+			unload(mod, package_name)
 		end
 	end
 end
@@ -568,6 +577,7 @@ mod.on_unload = function()
 		mod.editor.close_all()
 	end
 
+	mod.release_required_ui_packages()
 	mod.clear_caches()
 	mod.loaded = false
 end
@@ -576,6 +586,8 @@ mod.on_disabled = function()
 	if mod.editor then
 		mod.editor.close_all()
 	end
+
+	mod.release_required_ui_packages()
 end
 
 mod.open_editor = function()
@@ -1774,9 +1786,6 @@ mod.remove_dead = function()
 
 	local settings = fs
 
-	local max_dist = settings.draw_distance or 50
-	local max_dist_sq = max_dist * max_dist
-
 	local keep_dead_window = settings.hb_show_dps or settings.widget_removal_delay > 0
 
 	local dead_window = math_max(settings.damage_number_duration or 0, settings.widget_removal_delay or 0)
@@ -1792,9 +1801,6 @@ mod.remove_dead = function()
 
 	local clusters_enable = settings.horde_clusters_enable
 	local cleanup_health = mod._cleanup_unit_health_data
-
-	local breed_dist_enabled = settings.breed_dist_enabled
-	local breed_dist_value = settings.breed_dist_value
 
 	local count = #enemy_list
 
@@ -1874,18 +1880,7 @@ mod.remove_dead = function()
 
 					local dist_sq = dx * dx + dy * dy + dz * dz
 
-					local effective_dist_sq = max_dist_sq
-					local breed_name = entry.breed_name
-
-					if breed_name and breed_dist_enabled[breed_name] then
-						local individual_distance = breed_dist_value[breed_name]
-
-						if individual_distance then
-							effective_dist_sq = individual_distance * individual_distance
-						end
-					end
-
-					if dist_sq > effective_dist_sq then
+					if dist_sq > _get_enemy_max_dist_sq(entry) then
 						remove = true
 
 						mod.disable_enemy_outlines(unit, entry)
@@ -2074,10 +2069,6 @@ mod.do_aim_raycast = function(candidates, candidate_count)
 	local cone_cos = math.cos(math.rad(cone_fov))
 	local cone_cos_sq = cone_cos * cone_cos
 
-	local draw_dist_sq = fs.draw_distance * fs.draw_distance
-	local breed_dist_enabled = fs.breed_dist_enabled
-	local breed_dist_value = fs.breed_dist_value
-
 	local aimed = mod.aimed_unit
 
 	table_clear(aimed)
@@ -2090,25 +2081,18 @@ mod.do_aim_raycast = function(candidates, candidate_count)
 			if unit then
 				local dx = data.x - px
 				local dy = data.y - py
-				local dz = (data.z - pz) * 0.3
+				local dz = data.z - pz
+				local cone_dz = dz * 0.3
 
 				local dist_sq = dx * dx + dy * dy + dz * dz
-
-				local max_dist_sq = draw_dist_sq
-				local breed_name = data.breed and data.breed.name
-
-				if breed_name and breed_dist_enabled[breed_name] then
-					local individual_distance = breed_dist_value[breed_name]
-
-					if individual_distance then
-						max_dist_sq = individual_distance * individual_distance
-					end
-				end
+				local cone_dist_sq = dx * dx + dy * dy + cone_dz * cone_dz
+				local distance = mod.resolved_draw_distance(data.breed and data.breed.name)
+				local max_dist_sq = distance * distance
 
 				if dist_sq > 0 and dist_sq <= max_dist_sq then
-					local dot = dx * forward.x + dy * forward.y + dz * forward.z
+					local dot = dx * forward.x + dy * forward.y + cone_dz * forward.z
 
-					if dot > 0 and dot * dot > cone_cos_sq * dist_sq then
+					if dot > 0 and dot * dot > cone_cos_sq * cone_dist_sq then
 						aimed[unit] = true
 					end
 				end
@@ -2128,16 +2112,17 @@ mod.do_aim_raycast = function(candidates, candidate_count)
 				if pos then
 					local dx = pos.x - px
 					local dy = pos.y - py
-					local dz = (pos.z - pz) * 0.3
+					local dz = pos.z - pz
+					local cone_dz = dz * 0.3
 
 					local dist_sq = dx * dx + dy * dy + dz * dz
-					local max_dist_sq =
-						_get_enemy_max_dist_sq(entry, draw_dist_sq, breed_dist_enabled, breed_dist_value)
+					local cone_dist_sq = dx * dx + dy * dy + cone_dz * cone_dz
+					local max_dist_sq = _get_enemy_max_dist_sq(entry)
 
 					if dist_sq > 0 and dist_sq <= max_dist_sq then
-						local dot = dx * forward.x + dy * forward.y + dz * forward.z
+						local dot = dx * forward.x + dy * forward.y + cone_dz * forward.z
 
-						if dot > 0 and dot * dot > cone_cos_sq * dist_sq then
+						if dot > 0 and dot * dot > cone_cos_sq * cone_dist_sq then
 							aimed[unit] = true
 						end
 					end
@@ -2240,11 +2225,6 @@ mod.update_enemies = function(dt, t)
 		player_pos = Unit.world_position(player_unit, 1, player_pos_vec)
 	end
 
-	local base_dist_sq = fs.draw_distance * fs.draw_distance
-
-	local breed_dist_enabled = fs.breed_dist_enabled
-	local breed_dist_value = fs.breed_dist_value
-
 	local outlines_enable = fs.outlines_enable
 	local healthbars_enable = fs.healthbar_enable or fs.show_damage_numbers
 	local debuffs_enable = fs.debuff_enable
@@ -2314,7 +2294,7 @@ mod.update_enemies = function(dt, t)
 						local dist_sq = dx * dx + dy * dy + dz * dz
 
 						local max_dist_sq =
-							_get_enemy_max_dist_sq(entry, base_dist_sq, breed_dist_enabled, breed_dist_value)
+							_get_enemy_max_dist_sq(entry)
 
 						if dist_sq <= max_dist_sq and widget_active then
 							if markers_enable then

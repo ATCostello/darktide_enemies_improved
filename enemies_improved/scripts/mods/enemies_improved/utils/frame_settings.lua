@@ -33,6 +33,30 @@ end
 
 mod.override_value = override_value
 
+local function resolved_breed_distance(enabled, values, breed_name)
+	if breed_name and enabled and enabled[breed_name] then
+		local distance = values and values[breed_name]
+
+		if distance then
+			return distance
+		end
+	end
+
+	return mod.frame_settings.draw_distance or INDIVIDUAL_DISTANCE_DEFAULT
+end
+
+mod.resolved_draw_distance = function(breed_name)
+	local fs = mod.frame_settings
+
+	return resolved_breed_distance(fs.breed_dist_enabled, fs.breed_dist_value, breed_name)
+end
+
+mod.resolved_outline_distance = function(breed_name)
+	local fs = mod.frame_settings
+
+	return resolved_breed_distance(fs.breed_outline_dist_enabled, fs.breed_outline_dist_value, breed_name)
+end
+
 mod.font_type = mod:get("font_type")
 mod.frame_settings = {}
 
@@ -44,8 +68,9 @@ mod.build_frame_settings = function(dt)
 
 	fs.mod_enabled = mod:get("mod_enabled")
 	fs.global_scale = mod:get("global_scale") or 1
-	fs.draw_distance = mod:get("draw_distance")
+	fs.draw_distance = mod:get("draw_distance") or INDIVIDUAL_DISTANCE_DEFAULT
 	fs.draw_distance_broadphase = fs.draw_distance
+	local outlines_enabled = mod:get("outlines_enable")
 
 	if not fs._initialized then
 		fs._initialized = true
@@ -117,7 +142,7 @@ mod.build_frame_settings = function(dt)
 			if outline_enabled then
 				local outline_dist = mod:get("outline_distance_" .. enemy .. "_value") or INDIVIDUAL_DISTANCE_DEFAULT
 				fs.breed_outline_dist_value[enemy] = outline_dist
-				if outline_dist > fs.draw_distance_broadphase then
+				if outlines_enabled and outline_dist > fs.draw_distance_broadphase then
 					fs.draw_distance_broadphase = outline_dist
 				end
 			end
@@ -362,6 +387,26 @@ mod.build_frame_settings = function(dt)
 	end
 
 	fs.toughness_colour = ensure_array(fs.toughness_colour, 255, r, g, b)
+
+	fs.vanguard_shield_bar_enable = mod:get("vanguard_shield_bar_enable")
+	local shield_a = mod:get("vanguard_shield_bar_colour_A")
+	local shield_r = mod:get("vanguard_shield_bar_colour_R")
+	local shield_g = mod:get("vanguard_shield_bar_colour_G")
+	local shield_b = mod:get("vanguard_shield_bar_colour_B")
+
+	if not fs.vanguard_shield_bar_colour then
+		fs.vanguard_shield_bar_colour = {
+			shield_a or 255,
+			shield_r or 120,
+			shield_g or 200,
+			shield_b or 255,
+		}
+	else
+		fs.vanguard_shield_bar_colour[1] = shield_a or 255
+		fs.vanguard_shield_bar_colour[2] = shield_r or 120
+		fs.vanguard_shield_bar_colour[3] = shield_g or 200
+		fs.vanguard_shield_bar_colour[4] = shield_b or 255
+	end
 
 	-- SPECIAL ATTACKS
 	fs.marker_specials_enable = mod:get("marker_specials_enable")
