@@ -11,7 +11,6 @@ local ScriptUnit_extension = ScriptUnit.extension
 local ScriptUnit_has_extension = ScriptUnit.has_extension
 local table_clear = table.clear
 local table_remove = table.remove
-local table_index_of = table.index_of
 local math_lerp = math.lerp
 local math_min = math.min
 local math_max = math.max
@@ -140,6 +139,9 @@ local _enemy_units_temp = {}
 local _last_enemy_index = 0
 local _horde_units_all = {}
 local _cull_cells = {}
+local _scan_player_pos_vec = Vector3.zero()
+local _scan_pos_vec = Vector3.zero()
+local _update_player_pos_vec = Vector3.zero()
 
 local CULL_CELL_SIZE = 1
 local INV_CULL_CELL = 1 / CULL_CELL_SIZE
@@ -188,11 +190,6 @@ mod.clusters._bfs_queue = {}
 
 local _orphan_units = {}
 local _orphan_seen = {}
-
-local _player_pos_vec = Vector3.zero()
-local _pos_vec = Vector3.zero()
-local _bfs_pos = Vector3.zero()
-local _bfs_other_pos = Vector3.zero()
 
 local MAX_ENEMY_UPDATE_TIME = 0.0025
 local ENEMY_TIME_CHECK_INTERVAL = 2
@@ -292,21 +289,7 @@ mod.store_enemy_position = function(entry, x, y, z)
 	return pos
 end
 
-local function _refresh_enemy_position(unit, entry)
-	local pos = Unit.world_position(unit, 1, _pos_vec)
 
-	if not pos then
-		return nil
-	end
-
-	local px = pos.x
-	local py = pos.y
-	local pz = pos.z
-
-	mod.store_enemy_position(entry, px, py, pz)
-
-	return px, py, pz
-end
 
 local function _register_enemy(unit)
 	if _enemy_list_index[unit] ~= nil then
@@ -356,18 +339,10 @@ local function _is_horde_from_breed(unit, breed)
 	return true
 end
 
-local function _get_enemy_max_dist_sq(entry, base_dist_sq, breed_dist_enabled, breed_dist_value)
-	local breed_name = entry.breed_name
+local function _get_enemy_max_dist_sq(entry)
+	local distance = mod.resolved_draw_distance(entry and entry.breed_name)
 
-	if breed_name and breed_dist_enabled[breed_name] then
-		local distance = breed_dist_value[breed_name]
-
-		if distance then
-			return distance * distance
-		end
-	end
-
-	return base_dist_sq
+	return distance * distance
 end
 
 local _active_special_outlines = {}
@@ -501,28 +476,60 @@ end
 
 local fs = mod.frame_settings
 
-mod.on_game_state_changed = function(state, state_name)
-	local pkg = Managers.package
+mod._required_ui_packages = {
+	"packages/ui/views/inventory_view/inventory_view",
+	"packages/ui/views/inventory_weapons_view/inventory_weapons_view",
+	"packages/ui/views/inventory_background_view/inventory_background_view",
+	"packages/ui/views/inventory_weapon_details_view/inventory_weapon_details_view",
+	"packages/ui/hud/player_weapon/player_weapon",
+	"packages/ui/views/inventory_weapon_marks_view/inventory_weapon_marks_view",
+	"packages/ui/views/cosmetics_inspect_view/cosmetics_inspect_view",
+	"packages/ui/views/masteries_overview_view/masteries_overview_view",
+	"packages/ui/views/mastery_view/mastery_view",
+	"packages/ui/views/dlc_purchase_view/dlc_purchase_view",
+	"packages/ui/views/talent_builder_view/ogryn",
+	"packages/ui/views/talent_builder_view/talent_builder_view",
+	"packages/ui/views/expedition_view/expedition_view",
+}
 
-	pkg:load("packages/ui/views/inventory_view/inventory_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/inventory_weapons_view/inventory_weapons_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/inventory_background_view/inventory_background_view", "enemies_improved", nil, true)
-	pkg:load(
-		"packages/ui/views/inventory_weapon_details_view/inventory_weapon_details_view",
-		"enemies_improved",
-		nil,
-		true
-	)
-	pkg:load("packages/ui/hud/player_weapon/player_weapon", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/inventory_weapon_marks_view/inventory_weapon_marks_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/cosmetics_inspect_view/cosmetics_inspect_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/masteries_overview_view/masteries_overview_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/mastery_view/mastery_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/dlc_purchase_view/dlc_purchase_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/talent_builder_view/ogryn", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/talent_builder_view/talent_builder_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/expedition_view/expedition_view", "enemies_improved", nil, true)
-	pkg:load("packages/ui/views/character_appearance_view/character_appearance_view", "enemies_improved", nil, true)
+mod.ensure_required_ui_packages = function()
+	local packages = mod._required_ui_packages
+
+	for i = 1, #packages do
+		local package_name = packages[i]
+
+		if mod:package_status(package_name) == nil then
+			mod:load_package(package_name)
+		end
+	end
+end
+
+mod.release_required_ui_packages = function()
+	local packages = mod._required_ui_packages
+	local status = mod.package_status
+	local unload = mod.unload_package
+
+	if type(status) ~= "function" or type(unload) ~= "function" then
+		return
+	end
+
+	for i = 1, #packages do
+		local package_name = packages[i]
+
+		if status(mod, package_name) ~= nil then
+			unload(mod, package_name)
+		end
+	end
+end
+
+mod.on_game_state_changed = function(state, state_name)
+	mod.ensure_required_ui_packages()
+
+	local editor = mod.editor
+
+	if editor and type(editor.close_all) == "function" then
+		editor.close_all()
+	end
 
 	-- empty caches
 	mod.clear_caches()
@@ -557,6 +564,7 @@ mod.on_unload = function()
 		mod.editor.close_all()
 	end
 
+	mod.release_required_ui_packages()
 	mod.clear_caches()
 	mod.loaded = false
 end
@@ -565,6 +573,8 @@ mod.on_disabled = function()
 	if mod.editor then
 		mod.editor.close_all()
 	end
+
+	mod.release_required_ui_packages()
 end
 
 mod.open_editor = function()
@@ -686,10 +696,8 @@ mod:hook_safe(
 	end
 )
 
-mod:hook(CLASS.HudElementWorldMarkers, "_unregister_marker", function(previous_hook, self, marker)
+mod:hook_safe(CLASS.HudElementWorldMarkers, "_unregister_marker", function(self, marker)
 	local widget = marker and marker.widget
-
-	previous_hook(self, marker)
 
 	if widget then
 		local widgets_by_name = self._widgets_by_name
@@ -729,7 +737,9 @@ end)
 mod:hook_safe(CLASS.HudElementWorldMarkers, "update", function(self, dt, t)
 	add_custom_templates(self)
 
-	local current_level = Managers.state.mission and Managers.state.mission:mission()
+	local state = Managers and Managers.state
+	local mission = state and state.mission
+	local current_level = mission and mission:mission()
 	local in_shooting_range = (current_level and current_level.game_mode_name == "shooting_range") or false
 
 	fs.force_on_in_training = (fs.always_show_in_meatgrinder and in_shooting_range) or false
@@ -1211,7 +1221,7 @@ mod.scan_enemies = function()
 
 	mod.set_is_ads(player_unit)
 
-	local current_pos = Unit.world_position(player_unit, 1, _player_pos_vec)
+	local current_pos = Unit.world_position(player_unit, 1, _scan_player_pos_vec)
 
 	if not current_pos then
 		return
@@ -1306,7 +1316,8 @@ mod.scan_enemies = function()
 		_cull_pool_count = 512
 	end
 
-	local world = Managers.world:world("level_world")
+	local world_manager = Managers and Managers.world
+	local world = world_manager and world_manager:world("level_world")
 	local physics_world_cache = world and World.get_data(world, "physics_world")
 	local camera_forward = mod.get_camera_forward()
 	local player_los_pos = mod.get_los_origin and mod.get_los_origin(player_unit)
@@ -1315,9 +1326,7 @@ mod.scan_enemies = function()
 		local unit = results[i]
 
 		if unit and HEALTH_ALIVE[unit] and Unit_alive(unit) then
-			local pos = Unit.world_position(unit, 1, _pos_vec)
-
-			local los_ok = false
+			local pos = Unit.world_position(unit, 1, _scan_pos_vec)
 
 			if pos then
 				local edx = current_pos.x - pos.x
@@ -1333,8 +1342,6 @@ mod.scan_enemies = function()
 			if camera_forward then
 				forward_bonus = mod.get_forward_dot(player_unit, unit, camera_forward)
 			end
-
-			local is_aimed = mod.aimed_unit[unit] == true
 
 			local entry = cache[unit]
 			local now = scan_time
@@ -1382,7 +1389,7 @@ mod.scan_enemies = function()
 			-------------------------
 
 			if not pos then
-				pos = Unit.world_position(unit, 1, _pos_vec)
+				pos = Unit.world_position(unit, 1, _scan_pos_vec)
 				if not pos then
 					goto skip_breed
 				end
@@ -1737,6 +1744,7 @@ local MAX_DEAD_CHECKS_PER_TICK = 32
 local DEAD_CLEANUP_INTERVAL = 0.1
 
 mod.remove_dead = function()
+	local player_pos_vec = Vector3.zero()
 	local player = Managers_player:local_player(1)
 
 	if not player then
@@ -1749,7 +1757,7 @@ mod.remove_dead = function()
 		return
 	end
 
-	local player_pos = Unit.world_position(player_unit, 1, _player_pos_vec)
+	local player_pos = Unit.world_position(player_unit, 1, player_pos_vec)
 
 	if not player_pos then
 		return
@@ -1760,9 +1768,6 @@ mod.remove_dead = function()
 	local player_z = player_pos.z
 
 	local settings = fs
-
-	local max_dist = settings.draw_distance or 50
-	local max_dist_sq = max_dist * max_dist
 
 	local keep_dead_window = settings.hb_show_dps or settings.widget_removal_delay > 0
 
@@ -1779,9 +1784,6 @@ mod.remove_dead = function()
 
 	local clusters_enable = settings.horde_clusters_enable
 	local cleanup_health = mod._cleanup_unit_health_data
-
-	local breed_dist_enabled = settings.breed_dist_enabled
-	local breed_dist_value = settings.breed_dist_value
 
 	local count = #enemy_list
 
@@ -1861,18 +1863,7 @@ mod.remove_dead = function()
 
 					local dist_sq = dx * dx + dy * dy + dz * dz
 
-					local effective_dist_sq = max_dist_sq
-					local breed_name = entry.breed_name
-
-					if breed_name and breed_dist_enabled[breed_name] then
-						local individual_distance = breed_dist_value[breed_name]
-
-						if individual_distance then
-							effective_dist_sq = individual_distance * individual_distance
-						end
-					end
-
-					if dist_sq > effective_dist_sq then
+					if dist_sq > _get_enemy_max_dist_sq(entry) then
 						remove = true
 
 						mod.disable_enemy_outlines(unit, entry)
@@ -1987,6 +1978,13 @@ mod.clear_caches = function()
 		table_clear(mod.hit_positions)
 	end
 
+	if mod.latest_damaged_enemies then
+		table_clear(mod.latest_damaged_enemies)
+	end
+	if mod.latest_damaged_enemies_set then
+		table_clear(mod.latest_damaged_enemies_set)
+	end
+
 	table_clear(_enemy_list)
 	table_clear(_enemy_list_index)
 	table_clear(_enemy_units_temp)
@@ -2061,10 +2059,6 @@ mod.do_aim_raycast = function(candidates, candidate_count)
 	local cone_cos = math.cos(math.rad(cone_fov))
 	local cone_cos_sq = cone_cos * cone_cos
 
-	local draw_dist_sq = fs.draw_distance * fs.draw_distance
-	local breed_dist_enabled = fs.breed_dist_enabled
-	local breed_dist_value = fs.breed_dist_value
-
 	local aimed = mod.aimed_unit
 
 	table_clear(aimed)
@@ -2077,25 +2071,18 @@ mod.do_aim_raycast = function(candidates, candidate_count)
 			if unit then
 				local dx = data.x - px
 				local dy = data.y - py
-				local dz = (data.z - pz) * 0.3
+				local dz = data.z - pz
+				local cone_dz = dz * 0.3
 
 				local dist_sq = dx * dx + dy * dy + dz * dz
-
-				local max_dist_sq = draw_dist_sq
-				local breed_name = data.breed and data.breed.name
-
-				if breed_name and breed_dist_enabled[breed_name] then
-					local individual_distance = breed_dist_value[breed_name]
-
-					if individual_distance then
-						max_dist_sq = individual_distance * individual_distance
-					end
-				end
+				local cone_dist_sq = dx * dx + dy * dy + cone_dz * cone_dz
+				local distance = mod.resolved_draw_distance(data.breed and data.breed.name)
+				local max_dist_sq = distance * distance
 
 				if dist_sq > 0 and dist_sq <= max_dist_sq then
-					local dot = dx * forward.x + dy * forward.y + dz * forward.z
+					local dot = dx * forward.x + dy * forward.y + cone_dz * forward.z
 
-					if dot > 0 and dot * dot > cone_cos_sq * dist_sq then
+					if dot > 0 and dot * dot > cone_cos_sq * cone_dist_sq then
 						aimed[unit] = true
 					end
 				end
@@ -2115,16 +2102,17 @@ mod.do_aim_raycast = function(candidates, candidate_count)
 				if pos then
 					local dx = pos.x - px
 					local dy = pos.y - py
-					local dz = (pos.z - pz) * 0.3
+					local dz = pos.z - pz
+					local cone_dz = dz * 0.3
 
 					local dist_sq = dx * dx + dy * dy + dz * dz
-					local max_dist_sq =
-						_get_enemy_max_dist_sq(entry, draw_dist_sq, breed_dist_enabled, breed_dist_value)
+					local cone_dist_sq = dx * dx + dy * dy + cone_dz * cone_dz
+					local max_dist_sq = _get_enemy_max_dist_sq(entry)
 
 					if dist_sq > 0 and dist_sq <= max_dist_sq then
-						local dot = dx * forward.x + dy * forward.y + dz * forward.z
+						local dot = dx * forward.x + dy * forward.y + cone_dz * forward.z
 
-						if dot > 0 and dot * dot > cone_cos_sq * dist_sq then
+						if dot > 0 and dot * dot > cone_cos_sq * cone_dist_sq then
 							aimed[unit] = true
 						end
 					end
@@ -2222,13 +2210,8 @@ mod.update_enemies = function(dt, t)
 	local player_pos = nil
 
 	if player_unit and Unit_alive(player_unit) then
-		player_pos = Unit.world_position(player_unit, 1, _player_pos_vec)
+		player_pos = Unit.world_position(player_unit, 1, _update_player_pos_vec)
 	end
-
-	local base_dist_sq = fs.draw_distance * fs.draw_distance
-
-	local breed_dist_enabled = fs.breed_dist_enabled
-	local breed_dist_value = fs.breed_dist_value
 
 	local outlines_enable = fs.outlines_enable
 	local healthbars_enable = fs.healthbar_enable or fs.show_damage_numbers
@@ -2299,7 +2282,7 @@ mod.update_enemies = function(dt, t)
 						local dist_sq = dx * dx + dy * dy + dz * dz
 
 						local max_dist_sq =
-							_get_enemy_max_dist_sq(entry, base_dist_sq, breed_dist_enabled, breed_dist_value)
+							_get_enemy_max_dist_sq(entry)
 
 						if dist_sq <= max_dist_sq and widget_active then
 							if markers_enable then
@@ -2477,28 +2460,28 @@ mod.is_weakened = function(unit, breed)
 		return false
 	end
 
-	if not health_extension:max_health() then
+	local max_health = health_extension:max_health()
+
+	if not max_health then
 		return false
 	end
 
-	local difficulty = Managers.state.difficulty
+	local state = Managers and Managers.state
+	local difficulty = state and state.difficulty
 
-	if not difficulty then
-		return false
-	end
-
-	if not (breed.name and difficulty) then
+	if not difficulty or not breed.name then
 		return false
 	end
 
 	local initial_max_health = math.floor(difficulty:get_minion_max_health(breed.name))
 
-	if health_extension:max_health() < initial_max_health then
+	if max_health < initial_max_health then
 		return true
 	end
 
 	if difficulty:get_parsed_havoc_data() then
-		local game_mode = Managers.state.game_mode:game_mode()
+		local game_mode_manager = state.game_mode
+		local game_mode = game_mode_manager and game_mode_manager:game_mode()
 
 		if game_mode and game_mode.extension then
 			local havoc_extension = game_mode:extension("havoc")
@@ -2509,7 +2492,7 @@ mod.is_weakened = function(unit, breed)
 				if havoc_health_override_value then
 					local multiplied_max_health = initial_max_health + initial_max_health * havoc_health_override_value
 
-					if health_extension:max_health() < multiplied_max_health then
+					if max_health < multiplied_max_health then
 						return true
 					end
 				end
@@ -2525,7 +2508,7 @@ local DEBUFF_CACHE_TTL = 0.2
 mod.unit_has_active_debuff = function(unit, t)
 	local debuffs = mod.debuffs
 
-	if not unit or not debuffs then
+	if not unit or not Unit_alive(unit) or not debuffs then
 		return false
 	end
 

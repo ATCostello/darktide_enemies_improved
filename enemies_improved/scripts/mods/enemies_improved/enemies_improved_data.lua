@@ -2231,6 +2231,60 @@ table.insert(mod.settings_widgets, {
 	},
 })
 
+table.insert(mod.settings_widgets, {
+	setting_id = "vanguard_shield_bar_settings",
+	type = "group",
+	tab = "Healthbar",
+	sub_widgets = {
+		{
+			setting_id = "vanguard_shield_bar_enable",
+			type = "checkbox",
+			default_value = true,
+			tooltip = "vanguard_shield_bar_enable_tooltip",
+		},
+		{
+			setting_id = "vanguard_shield_bar_colour_A",
+			type = "numeric",
+			default_value = 255,
+			range = {
+				0,
+				255,
+			},
+			tooltip = "vanguard_shield_bar_colour_tooltip",
+		},
+		{
+			setting_id = "vanguard_shield_bar_colour_R",
+			type = "numeric",
+			default_value = 120,
+			range = {
+				0,
+				255,
+			},
+			tooltip = "vanguard_shield_bar_colour_tooltip",
+		},
+		{
+			setting_id = "vanguard_shield_bar_colour_G",
+			type = "numeric",
+			default_value = 200,
+			range = {
+				0,
+				255,
+			},
+			tooltip = "vanguard_shield_bar_colour_tooltip",
+		},
+		{
+			setting_id = "vanguard_shield_bar_colour_B",
+			type = "numeric",
+			default_value = 255,
+			range = {
+				0,
+				255,
+			},
+			tooltip = "vanguard_shield_bar_colour_tooltip",
+		},
+	},
+})
+
 -- DAMAGE NUMBERS
 table.insert(mod.settings_widgets, {
 	setting_id = "damage_number_settings",

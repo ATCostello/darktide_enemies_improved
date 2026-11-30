@@ -66,7 +66,6 @@ local ScriptUnit_extension = ScriptUnit.extension
 local ScriptUnit_has_extension = ScriptUnit.has_extension
 local Managers_state = Managers.state
 local Managers_player = Managers.player
-local Color_color = Color
 local Vector3 = Vector3
 local Vector3Box = Vector3Box
 
@@ -80,10 +79,6 @@ local math_floor = math.floor
 
 local string_format = string.format
 local table_remove = table.remove
-local table_insert = table.insert
-local table_contains = table.contains
-local table_index_of = table.index_of
-local table_clone = table.clone
 local next = next
 
 -----------------------------------------------------------------------
@@ -140,6 +135,7 @@ local armor_type_string_lookup = {
 }
 
 mod.latest_damaged_enemies = {}
+mod.latest_damaged_enemies_set = mod.latest_damaged_enemies_set or {}
 
 local function healthbar_enabled_for(unit, breed, breed_type, t)
 	local enemy_individual = breed and breed.name
@@ -244,9 +240,7 @@ local function was_crit(extension)
 	return was_crit or false
 end
 
-local function format_number(n)
-	return tostring(n):gsub("%.", ",")
-end
+
 
 local function get_text_option(content, option)
 	if not option or option == "nothing" then
@@ -600,6 +594,14 @@ local function apply_breed_style(widget, breed, breed_type, scale)
 	style.current_toughness_electric.color[2] = fs.toughness_colour[2]
 	style.current_toughness_electric.color[3] = fs.toughness_colour[3]
 	style.current_toughness_electric.color[4] = fs.toughness_colour[4]
+
+	local shield_style = style.current_vanguard_shield
+
+	if shield_style and fs.vanguard_shield_bar_colour then
+		for i = 1, 4 do
+			shield_style.color[i] = fs.vanguard_shield_bar_colour[i]
+		end
+	end
 
 	local bar_color = mod.BREED_COLOURS and mod.BREED_COLOURS[breed_type]
 		or mod.BREED_COLOURS and mod.BREED_COLOURS.melee_horde
@@ -1177,8 +1179,13 @@ template.on_enter = function(widget, marker, template)
 
 	content.health_extension = ScriptUnit_has_extension(unit, "health_system")
 	content.toughness_extension = ScriptUnit_has_extension(unit, "toughness_system")
+	content.shield_extension = ScriptUnit_has_extension(unit, "shield_system")
+		and ScriptUnit_extension(unit, "shield_system")
+		or nil
 
-	local current_level = Managers.state.mission and Managers.state.mission:mission()
+	local state = Managers and Managers.state
+	local mission = state and state.mission
+	local current_level = mission and mission:mission()
 
 	if current_level and current_level.game_mode_name and current_level.game_mode_name == "shooting_range" then
 		content.is_in_shooting_range = true
@@ -1194,6 +1201,60 @@ local function _get_network_values(game_session, game_object_id)
 	local max_toughness = GameSession.game_object_field(game_session, game_object_id, "toughness")
 
 	return toughness_damage, max_toughness
+end
+
+local function _get_shield_values(unit, shield_extension)
+	if not unit or not Unit.alive(unit) then
+		return 0, 0
+	end
+
+	local current_shield
+	local max_shield
+	local state = Managers and Managers.state
+	local game_session_manager = state and state.game_session
+	local game_session = game_session_manager and game_session_manager.game_session and game_session_manager:game_session()
+	local unit_spawner = state and state.unit_spawner
+	local game_object_id = unit_spawner and unit_spawner.game_object_id and unit_spawner:game_object_id(unit)
+	local game_object_field = GameSession and GameSession.game_object_field
+
+	if game_object_field and game_session and game_object_id then
+		current_shield = game_object_field(game_session, game_object_id, "shield_health")
+		max_shield = game_object_field(game_session, game_object_id, "shield_max_health")
+	end
+
+	local is_blocking
+	local extension_deleted = type(shield_extension) == "table" and rawget(shield_extension, "__deleted") or false
+
+	if type(shield_extension) == "table" and not extension_deleted then
+		local game_object_data = rawget(shield_extension, "_game_object_data")
+		local health = rawget(shield_extension, "_health")
+
+		if current_shield == nil and game_object_data then
+			current_shield = game_object_data.shield_health
+		end
+
+		if current_shield == nil then
+			current_shield = health
+		end
+
+		if max_shield == nil then
+			max_shield = game_object_data and game_object_data.shield_max_health or health
+		end
+
+		if type(shield_extension.is_blocking) == "function" then
+			is_blocking = shield_extension:is_blocking()
+		end
+	end
+
+	if
+		max_shield
+		and max_shield > 0
+		and ((current_shield == nil and not extension_deleted) or (current_shield and current_shield <= 0 and is_blocking))
+	then
+		current_shield = max_shield
+	end
+
+	return current_shield or 0, max_shield or 0
 end
 
 -----------------------------------------------------------------------
@@ -1386,6 +1447,23 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	content.current_toughness = toughness_current
 	content.toughness_fraction = toughness_fraction
 
+	local shield_current = 0
+	local shield_max = 0
+	local shield_fraction = 0
+	local show_vanguard_shield = fs.vanguard_shield_bar_enable and content._breed_type == "shield"
+
+	if show_vanguard_shield then
+		shield_current, shield_max = _get_shield_values(unit, content.shield_extension)
+
+		if shield_max > 0 then
+			shield_fraction = math_clamp(shield_current / shield_max, 0, 1)
+		end
+	end
+
+	content.max_shield = shield_max
+	content.current_shield = shield_current
+	content.show_vanguard_shield = show_vanguard_shield and shield_fraction > 0
+
 	-------------------------------------------------------------------
 	-- Horde clusters
 	-------------------------------------------------------------------
@@ -1552,9 +1630,13 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	-------------------------------------------------------------------
 
 	local max_health_setting = health_max
-	max_health_setting = (content.breed and content.breed.name and Managers.state.difficulty)
-			and Managers.state.difficulty:get_minion_max_health(content.breed.name)
-		or health_max
+	local state = Managers and Managers.state
+	local difficulty = state and state.difficulty
+	local breed_name = content.breed and content.breed.name
+
+	if breed_name and difficulty then
+		max_health_setting = difficulty:get_minion_max_health(breed_name) or health_max
+	end
 
 	local total_damage_taken
 
@@ -1663,16 +1745,26 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 
 		if show_damage_number then
 			if fs.hb_damage_show_only_latest then
+				local latest = mod.latest_damaged_enemies
+				local latest_set = mod.latest_damaged_enemies_set
+				local max_latest = fs.hb_damage_show_only_latest_value or 1
+
+				if max_latest < 1 then
+					max_latest = 1
+				end
+
 				if healthbar_enabled_for(unit, breed, breed_type, t) then
-					-- add new unit to the end
-					if not table_contains(mod.latest_damaged_enemies, unit) then
-						table_insert(mod.latest_damaged_enemies, unit)
+					if not latest_set[unit] then
+						latest[#latest + 1] = unit
+						latest_set[unit] = true
 					end
 				end
 
-				-- remove oldest entries if we exceed the limit
-				while #mod.latest_damaged_enemies > fs.hb_damage_show_only_latest_value do
-					table_remove(mod.latest_damaged_enemies, 1)
+				while #latest > max_latest do
+					local removed = table_remove(latest, 1)
+					if removed then
+						latest_set[removed] = nil
+					end
 				end
 			end
 
@@ -1724,6 +1816,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	content.health_fraction = health_fraction
 	content.health_ghost_fraction = health_ghost_fraction
 	content.toughness_fraction = toughness_fraction
+	content.shield_fraction = shield_fraction
 	content.health_current = health_current
 	content.health_max = health_max
 	content.health_percent = health_percent
@@ -1740,7 +1833,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 
 	-- remove after dps check / widget removal delay!
 	if not is_alive and (not marker.health_fraction or marker.health_fraction == 0) then
-		local dead_window = math.max(fs.damage_number_duration or 0, fs.widget_removal_delay or 0)
+		local dead_window = math_max(fs.damage_number_duration or 0, fs.widget_removal_delay or 0)
 		if time_since_last_damage > dead_window then
 			content.draw_hb = false
 			mod.enemy_healthbars[unit] = nil
@@ -1809,7 +1902,8 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	end
 
 	if fs.hb_damage_show_only_latest then
-		if table_contains(mod.latest_damaged_enemies, unit) then
+		local latest_set = mod.latest_damaged_enemies_set
+		if latest_set and latest_set[unit] then
 			if is_alive and healthbar_enabled_for(unit, breed, breed_type, t) then
 				content.draw_hb = true
 			else

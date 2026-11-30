@@ -13,6 +13,8 @@ local _create_definition = function(template, scenegraph_id)
 	local initial_font_size = 16 * initial_text_scale
 
 	local bar_offset = { -bar_width * 0.5, 0, 0 }
+	local shield_bar_height = math.max(2, bar_height * 0.35)
+	local shield_bar_offset_y = -bar_height * 0.5 - shield_bar_height * 0.5 - 2
 
 	local function text_slot_visible(content, only_meatgrinder)
 		if not fs.hb_enable_text then
@@ -332,6 +334,40 @@ local _create_definition = function(template, scenegraph_id)
 					and content.hb_built
 					and fs.toughness_enabled
 					and (content.current_toughness and content.current_toughness > 0)
+				then
+					return true
+				else
+					return false
+				end
+			end,
+		},
+		{
+			pass_type = "rect",
+			style_id = "current_vanguard_shield",
+			style = {
+				horizontal_alignment = "left",
+				vertical_alignment = "center",
+				offset = { bar_offset[1], shield_bar_offset_y, 3 },
+				default_offset = { bar_offset[1], shield_bar_offset_y, 3 },
+				size = { bar_width, shield_bar_height },
+				default_size = { bar_width, shield_bar_height },
+				color = { 255, 120, 200, 255 },
+				default_alpha = 255,
+			},
+			change_function = function(content, style)
+				local scaled_bar_width = content.scaled_bar_width or 0
+				local shield_fraction = content.shield_fraction or 0
+
+				style.size[1] = scaled_bar_width * shield_fraction
+				style.offset[1] = -scaled_bar_width * 0.5
+			end,
+			visibility_function = function(content)
+				if
+					(content.draw_hb == nil or content.draw_hb == true)
+					and fs.hb_enable_bar
+					and fs.vanguard_shield_bar_enable
+					and content.show_vanguard_shield
+					and (content.shield_fraction or 0) > 0
 				then
 					return true
 				else

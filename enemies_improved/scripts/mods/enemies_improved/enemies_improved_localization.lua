@@ -1,6 +1,5 @@
 local mod = get_mod("enemies_improved")
-mod.version = "3.1.5NE"
-mod:info("Enemies Improved is installed, using version: " .. tostring(mod.version))
+local gradient_text = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/gradient_text")
 
 local next = next
 
@@ -10,48 +9,16 @@ local colours = {
 	text = "169,191,153",
 }
 
-local function lerp(a, b, t)
-	return a + (b - a) * t
-end
+local title_colour = colours.title
 
-local function utf8_chars(s)
-	local chars = {}
-	for char in string.gmatch(s, "[%z\1-\127\194-\244][\128-\191]*") do
-		table.insert(chars, char)
-	end
-	return chars
-end
-
-mod.gradientText = function(text, startColor, endColor, colorSpaces)
-	local result = ""
-	local chars = utf8_chars(text)
-	local visibleIndex = 0
-
-	for _, char in ipairs(chars) do
-		if colorSpaces or char ~= " " then
-			visibleIndex = visibleIndex + 1
-		end
+mod.gradientText = function(text, start_colour, end_colour, colour_spaces)
+	if type(gradient_text) ~= "function" then
+		return text
 	end
 
-	local currentIndex = 0
+	local gradient = gradient_text(text, start_colour, end_colour, colour_spaces) or ""
 
-	for _, char in ipairs(chars) do
-		if not colorSpaces and char == " " then
-			result = result .. char
-		else
-			currentIndex = currentIndex + 1
-			local t = (visibleIndex <= 1) and 0 or (currentIndex - 1) / (visibleIndex - 1)
-
-			local r = math.floor(lerp(startColor[1], endColor[1], t))
-			local g = math.floor(lerp(startColor[2], endColor[2], t))
-			local b = math.floor(lerp(startColor[3], endColor[3], t))
-
-			result = result .. string.format("{#color(%d,%d,%d)}%s", r, g, b, char)
-		end
-	end
-
-	result = "{#color(" .. colours.title .. ")} " .. result .. "{#reset()}"
-	return result
+	return "{#color(" .. title_colour .. ")} " .. gradient .. "{#reset()}"
 end
 
 -- Always use an updated font list.
@@ -247,11 +214,6 @@ mod.localisation = {
 			.. colours.text
 			.. ")}Alfthebigheaded\n"
 			.. "{#color("
-			.. colours.subtitle
-			.. ")}Version: {#color("
-			.. colours.text
-			.. ")}"
-			.. mod.version
 			.. "{#reset()}",
 
 		ru = "{#color("
@@ -266,11 +228,6 @@ mod.localisation = {
 			.. colours.text
 			.. ")}Alfthebigheaded\n"
 			.. "{#color("
-			.. colours.subtitle
-			.. ")}Версия: {#color("
-			.. colours.text
-			.. ")}"
-			.. mod.version
 			.. "{#reset()}",
 
 		["zh-cn"] = "{#color("
@@ -285,11 +242,6 @@ mod.localisation = {
 			.. colours.text
 			.. ")}Alfthebigheaded\n"
 			.. "{#color("
-			.. colours.subtitle
-			.. ")}版本: {#color("
-			.. colours.text
-			.. ")}"
-			.. mod.version
 			.. "{#reset()}",
 	},
 	mod_name_pizazz_toggle = {
@@ -2581,6 +2533,41 @@ table.insert(localisations_to_add, {
 		ru = "Выберите цвет для полоски стойкости.",
 		["zh-cn"] = "设置坚韧条颜色。",
 	},
+	vanguard_shield_bar_enable = {
+		en = "Vanguard Shield Bar",
+		ru = "Полоска щита авангарда",
+		["zh-cn"] = "先锋盾条",
+	},
+	vanguard_shield_bar_enable_tooltip = {
+		en = "Shows a small shield health bar directly under the healthbar of vanguard enemies.",
+		ru = "Показывает маленькую полоску здоровья щита прямо под полоской здоровья авангарда.",
+		["zh-cn"] = "在先锋敌人血条正下方显示小型护盾条。",
+	},
+	vanguard_shield_bar_colour_A = {
+		en = "Shield Bar: Alpha",
+		ru = "Полоска щита: Альфа",
+		["zh-cn"] = "盾条：透明度",
+	},
+	vanguard_shield_bar_colour_R = {
+		en = "Shield Bar: Red",
+		ru = "Полоска щита: Красный",
+		["zh-cn"] = "盾条：红",
+	},
+	vanguard_shield_bar_colour_G = {
+		en = "Shield Bar: Green",
+		ru = "Полоска щита: Зелёный",
+		["zh-cn"] = "盾条：绿",
+	},
+	vanguard_shield_bar_colour_B = {
+		en = "Shield Bar: Blue",
+		ru = "Полоска щита: Синий",
+		["zh-cn"] = "盾条：蓝",
+	},
+	vanguard_shield_bar_colour_tooltip = {
+		en = "Select the ARGB colour for the vanguard shield bar.",
+		ru = "Выберите цвет ARGB для полоски щита авангарда.",
+		["zh-cn"] = "设置先锋盾条的ARGB颜色。",
+	},
 	toughness_colour_R = {
 		en = "Toughness Bar: Red",
 		ru = "Полоска стойкости: Красный",
@@ -2847,7 +2834,7 @@ table.insert(localisations_to_add, {
 	},
 	debuffs_abrv_tooltip = {
 		en = "Should the debuff names use abbreviated (shortend) versions if available? \nIf disabled, the full text name will show - with the talent name too. e.g. 'Increased Damage Taken (Soften Them Up)' \nIf enabled, it will be shortened to just the effect e.g. '+ Damage'",
-		ru = "Использовать ли сокращённые версии названий ослаблений, если они доступны? При отключении показывается полное название с именем таланта (например, «Увеличенный урон (Ослабить их)»). При включении — только эффект («+ Урон»).",
+		ru = "Использоват���� ли сокращённые версии названий ослаблений, если они доступны? При отключении показывается полное название с именем таланта (например, «Увеличенный урон (Ослабить их)»). При включении — только эффект («+ Урон»).",
 		["zh-cn"] = "开启后使用缩写（如+伤害），关闭则显示完整名称。",
 	},
 	debuffs_combine = {
@@ -3099,7 +3086,7 @@ table.insert(localisations_to_add, {
 	debuff_stack_on_icon_tooltip = {
 		en = "Toggle to move the stacks on top of the debuff icon.",
 		ru = "Пе��емещает количество поверх иконки ослабления.",
-		["zh-cn"] = "将层数数字显示在减益图标上方。",
+		["zh-cn"] = "将层数数字显��在减益图标上方。",
 	},
 	debuff_gap_padding_scale = {
 		en = "Row padding scale",
@@ -4302,6 +4289,11 @@ local insert_editor_localisation = function(localisation_table)
 			ru = "Живучесть",
 			["zh-cn"] = "坚韧度",
 		},
+		ei_sec_vanguard_shield = {
+			en = "Vanguard shield",
+			ru = "Щит авангарда",
+			["zh-cn"] = "先锋护盾",
+		},
 		ei_sec_hordes = {
 			en = "Hordes",
 			ru = "Толпы",
@@ -4679,16 +4671,18 @@ local apply_colours = function()
 end
 
 mod.toggle_pizazz = function()
-	for key, values in next, mod.localisation do
-		if key == "mod_name" then
-			for language, text in next, values do
-				if mod:get("mod_name_pizazz_toggle") then
-					mod.localisation[key][language] = mod.localisation["mod_name_pizazz"][language]
-				else
-					mod.localisation[key][language] = mod.localisation["mod_name_boring"][language]
-				end
-			end
-		end
+	local source = mod.localisation.mod_name_boring
+
+	if mod:get("mod_name_pizazz_toggle") ~= false then
+		source = mod.localisation.mod_name_pizazz
+	end
+
+	if type(source) ~= "table" then
+		return
+	end
+
+	for language, name in pairs(source) do
+		mod.localisation.mod_name[language] = name
 	end
 end
 

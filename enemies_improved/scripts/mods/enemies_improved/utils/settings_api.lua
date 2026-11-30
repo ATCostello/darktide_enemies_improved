@@ -5,7 +5,6 @@ local minion_breeds = BreedQueries.minion_breeds_by_name()
 
 local next = next
 local type = type
-local pcall = pcall
 local math_abs = math.abs
 local math_floor = math.floor
 local string_format = string.format
@@ -344,11 +343,12 @@ function S.is_dirty()
 end
 
 local function step(name, fn, ...)
-	local ok, err = pcall(fn, ...)
-
-	if not ok then
-		mod:error("[settings_api] %s failed: %s", name, tostring(err))
+	if type(fn) ~= "function" then
+		mod:error("[settings_api] %s missing", name)
+		return
 	end
+
+	fn(...)
 end
 
 function S.apply()
@@ -362,7 +362,15 @@ function S.apply()
 	step("update_breed_colours", mod.update_breed_colours)
 	step("update_breed_icons", mod.update_breed_icons)
 	step("apply_enemy_outlines", function()
-		mod.apply_enemy_outlines(require("scripts/settings/outline/outline_settings"))
+		local apply = mod.apply_enemy_outlines
+
+		if type(apply) ~= "function" then
+			mod:error("[settings_api] %s missing", "apply_enemy_outlines")
+
+			return
+		end
+
+		apply(require("scripts/settings/outline/outline_settings"))
 	end)
 	step("load_debuff_colours", mod.load_debuff_colours)
 	step("refresh_custom_names", mod.refresh_custom_names)
@@ -378,8 +386,8 @@ function S.save()
 	local dmf = get_mod("DMF")
 	local save = dmf and dmf.save_unsaved_settings_to_file
 
-	if save then
-		pcall(save)
+	if type(save) == "function" then
+		save()
 	end
 end
 

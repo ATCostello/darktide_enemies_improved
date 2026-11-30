@@ -4,8 +4,6 @@ local next = next
 local string_find = string.find
 local string_gsub = string.gsub
 
-local _in_settings_update = false
-
 -----------------------------------------------------------------------
 -- Settings changed
 -----------------------------------------------------------------------
@@ -767,23 +765,14 @@ mod.load_toggled_debuffs_state = function()
 end
 
 mod.on_setting_changed = function(setting_id)
-	if _in_settings_update then
-		return
-	end
-	_in_settings_update = true
-
-	local ok, err = pcall(function()
+	if type(mod._on_setting_changed_impl) == "function" then
 		mod._on_setting_changed_impl(setting_id)
-	end)
-
-	_in_settings_update = false
-
-	if not ok then
-		mod:error("on_setting_changed error: " .. tostring(err))
 	end
 end
 
 mod._on_setting_changed_impl = function(setting_id)
+	mod.build_frame_settings()
+
 	local fs = mod.frame_settings
 
 	if setting_id == "debuff_toggles" then
@@ -826,6 +815,7 @@ mod._on_setting_changed_impl = function(setting_id)
 	end
 
 	mod.update_settings_values(setting_id)
+	mod.build_frame_settings()
 
 	local reset_string = "reset_type_to_default"
 	local reset_setting_id = reset_string:gsub("_type_", "_" .. selected_enemy_type .. "_")
@@ -838,12 +828,11 @@ mod._on_setting_changed_impl = function(setting_id)
 
 	local selected_enemy_individual = mod:get("individual_overrides")
 	local reset_string_individual = "reset_individual_to_default"
-	local reset_setting_id_individual = reset_string:gsub("_individual_", "_" .. selected_enemy_individual .. "_")
+	local reset_setting_id_individual = reset_string_individual
 
-	-- HANDLE INDIVIDUAL RESET TO DEFAULT LOGIC...
-	if mod:get(reset_setting_id_individual) == true then
-		--mod.reset_individual_to_default(selected_enemy_individual)
-		--mod.update_settings_values(reset_setting_id_individual)
+	if selected_enemy_individual then
+		reset_setting_id_individual =
+			reset_string_individual:gsub("_individual_", "_" .. selected_enemy_individual .. "_")
 	end
 
 	if setting_id == "healthbar_colour_preset" then
