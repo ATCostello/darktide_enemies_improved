@@ -2,6 +2,10 @@ local mod = get_mod("enemies_improved")
 
 mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/enemies_improved_localization")
 
+local hold_packages = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/package_hold")
+hold_packages()
+hold_packages(mod._required_ui_packages)
+
 local Managers_player = Managers.player
 local Managers_state = Managers.state
 local Managers_ui = Managers.ui
@@ -475,22 +479,6 @@ local function _depth_keep(i, score)
 end
 
 local fs = mod.frame_settings
-
-mod._required_ui_packages = {
-	"packages/ui/views/inventory_view/inventory_view",
-	"packages/ui/views/inventory_weapons_view/inventory_weapons_view",
-	"packages/ui/views/inventory_background_view/inventory_background_view",
-	"packages/ui/views/inventory_weapon_details_view/inventory_weapon_details_view",
-	"packages/ui/hud/player_weapon/player_weapon",
-	"packages/ui/views/inventory_weapon_marks_view/inventory_weapon_marks_view",
-	"packages/ui/views/cosmetics_inspect_view/cosmetics_inspect_view",
-	"packages/ui/views/masteries_overview_view/masteries_overview_view",
-	"packages/ui/views/mastery_view/mastery_view",
-	"packages/ui/views/dlc_purchase_view/dlc_purchase_view",
-	"packages/ui/views/talent_builder_view/ogryn",
-	"packages/ui/views/talent_builder_view/talent_builder_view",
-	"packages/ui/views/expedition_view/expedition_view",
-}
 
 mod.ensure_required_ui_packages = function()
 	local packages = mod._required_ui_packages
