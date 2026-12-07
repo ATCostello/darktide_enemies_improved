@@ -1267,6 +1267,8 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 		line_of_sight_progress = 1
 	end
 
+	content.line_of_sight_progress = line_of_sight_progress
+
 	local split_debuff_types = fs.split_debuff_types
 
 	-------------------------------------------------------------------

@@ -73,15 +73,25 @@ local function get_outline_system()
 end
 
 local function get_physics_world()
-	if _physics_world_checked then
-		return _cached_physics_world
+	local cached = _cached_physics_world
+	if cached then
+		return cached
 	end
 
 	local world_manager = Managers and Managers.world
 	local world = world_manager and world_manager:world("level_world")
-	_cached_physics_world = world and World.get_data(world, "physics_world") or nil
+	if not world or not World.physics_world then
+		return nil
+	end
+
+	local physics_world = World.physics_world(world)
+	if not physics_world then
+		return nil
+	end
+
+	_cached_physics_world = physics_world
 	_physics_world_checked = true
-	return _cached_physics_world
+	return physics_world
 end
 
 local function get_smart_tag_system()
@@ -116,6 +126,16 @@ end
 mod.remove_outline = function(unit, outline, outline_system)
 	if unit and outline and outline_system and Unit.alive(unit) then
 		outline_system:remove_outline(unit, outline)
+	end
+
+	local finished = false
+
+	while not finished do
+		if outline_system:has_outline(unit, outline) then
+			outline_system:remove_outline(unit, outline)
+		else
+			finished = true
+		end
 	end
 end
 
@@ -371,7 +391,7 @@ mod.outline_safety_cleanup = function()
 end
 
 local function _los_raycast_hits_enemy(physics_world, player_pos, target_pos, enemy_unit)
-	if not target_pos then
+	if not physics_world or not target_pos then
 		return false
 	end
 
@@ -386,10 +406,9 @@ local function _los_raycast_hits_enemy(physics_world, player_pos, target_pos, en
 
 	local distance = math.sqrt(distance_sq)
 	local inv_dist = 1 / distance
-
 	local dir = Vector3(dx * inv_dist, dy * inv_dist, dz * inv_dist)
 
-	local hit = PhysicsWorld.raycast(
+	local hit, _, _, _, hit_actor = PhysicsWorld.raycast(
 		physics_world,
 		player_pos,
 		dir,
@@ -406,6 +425,11 @@ local function _los_raycast_hits_enemy(physics_world, player_pos, target_pos, en
 	if type(hit) == "table" then
 		local actor = hit[4]
 		local hit_unit = actor and Actor_unit(actor)
+		return hit_unit == enemy_unit
+	end
+
+	if hit_actor then
+		local hit_unit = Actor_unit(hit_actor)
 		return hit_unit == enemy_unit
 	end
 
@@ -576,7 +600,7 @@ mod.update_enemy_outlines = function(entry, player_unit)
 	end
 
 	local smart_tag_system = get_smart_tag_system()
-	local is_tagged = mod.tagged_units[unit] or (smart_tag_system and smart_tag_system:unit_tag_id(unit) ~= nil)
+	local is_tagged = mod.tagged_units[unit] == true
 
 	if is_tagged then
 		if entry._outline_applied then
@@ -585,11 +609,12 @@ mod.update_enemy_outlines = function(entry, player_unit)
 		return
 	end
 
+	dbg_1 = entry
 	local has_los = entry._los_ok
 
-	if not has_los then
-		has_los = mod.has_line_of_sight(player_unit, unit, get_physics_world())
-	end
+	--if not has_los then
+	--	has_los = mod.has_line_of_sight(player_unit, unit, get_physics_world())
+	--end
 
 	if has_los then
 		mod.enable_enemy_outlines(unit, entry)

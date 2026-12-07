@@ -293,8 +293,6 @@ mod.store_enemy_position = function(entry, x, y, z)
 	return pos
 end
 
-
-
 local function _register_enemy(unit)
 	if _enemy_list_index[unit] ~= nil then
 		return
@@ -1307,7 +1305,7 @@ mod.scan_enemies = function()
 
 	local world_manager = Managers and Managers.world
 	local world = world_manager and world_manager:world("level_world")
-	local physics_world_cache = world and World.get_data(world, "physics_world")
+	local physics_world_cache = world and World.physics_world and World.physics_world(world) or nil
 	local camera_forward = mod.get_camera_forward()
 	local player_los_pos = mod.get_los_origin and mod.get_los_origin(player_unit)
 
@@ -1316,6 +1314,7 @@ mod.scan_enemies = function()
 
 		if unit and HEALTH_ALIVE[unit] and Unit_alive(unit) then
 			local pos = Unit.world_position(unit, 1, _scan_pos_vec)
+			local in_range = true
 
 			if pos then
 				local edx = current_pos.x - pos.x
@@ -1323,201 +1322,194 @@ mod.scan_enemies = function()
 				local edz = current_pos.z - pos.z
 
 				if edx * edx + edy * edy + edz * edz > range_sq then
-					goto skip_breed
+					in_range = false
 				end
 			end
 
-			local forward_bonus = 1
-			if camera_forward then
-				forward_bonus = mod.get_forward_dot(player_unit, unit, camera_forward)
-			end
-
-			local entry = cache[unit]
-			local now = scan_time
-
-			-- LOS CHECK
-			local los_ok = false
-			local should_check_los = true
-
-			if entry and entry._los_checked_at then
-				if now - entry._los_checked_at < LOS_CACHE_INTERVAL then
-					should_check_los = false
-					los_ok = entry._los_ok
-				end
-			end
-
-			if should_check_los then
-				if physics_world_cache then
-					los_ok = mod.has_line_of_sight(player_unit, unit, physics_world_cache, player_los_pos)
-				else
-					los_ok = true
+			if in_range then
+				local forward_bonus = 1
+				if camera_forward then
+					forward_bonus = mod.get_forward_dot(player_unit, unit, camera_forward)
 				end
 
-				if entry then
-					entry._los_ok = los_ok
-					entry._los_checked_at = now
-				end
-			end
+				local entry = cache[unit]
+				local now = scan_time
 
-			if not los_ok and not fs.spatial_culling then
-				if entry or mod.enemy_markers[unit] or mod.enemy_healthbars[unit] or mod.enemy_debuffs[unit] then
-					mod.force_remove_unit_markers(unit)
+				local los_ok = false
+				local should_check_los = true
 
-					if mod._cleanup_unit_health_data then
-						mod._cleanup_unit_health_data(unit)
+				if entry and entry._los_checked_at then
+					if now - entry._los_checked_at < LOS_CACHE_INTERVAL then
+						should_check_los = false
+						los_ok = entry._los_ok == true
 					end
 				end
 
-				_unregister_enemy(unit)
-				cache[unit] = nil
-				mod.marked_dead[unit] = nil
+				if should_check_los then
+					if physics_world_cache then
+						los_ok = mod.has_line_of_sight(player_unit, unit, physics_world_cache, player_los_pos)
+					else
+						los_ok = true
+					end
 
-				goto skip_breed
-			end
-
-			-------------------------
-
-			if not pos then
-				pos = Unit.world_position(unit, 1, _scan_pos_vec)
-				if not pos then
-					goto skip_breed
-				end
-			end
-
-			local px, py, pz = pos.x, pos.y, pos.z
-			local dx = px - current_pos.x
-			local dy = py - current_pos.y
-			local dz = pz - current_pos.z
-			local dist_sq = dx * dx + dy * dy + dz * dz
-
-			local unit_data_ext = entry and entry.unit_data_ext
-
-			if not unit_data_ext then
-				unit_data_ext = ScriptUnit_has_extension(unit, "unit_data_system")
-			end
-
-			if not unit_data_ext then
-				goto skip_breed
-			end
-
-			local breed = entry and entry.breed
-
-			if not breed then
-				breed = unit_data_ext:breed()
-			end
-
-			if not breed then
-				goto skip_breed
-			end
-
-			local breed_type = entry and entry.breed_type
-
-			if not breed_type then
-				breed_type = mod.find_breed_category(unit, breed)
-			end
-
-			if entry then
-				mod.store_enemy_position(entry, px, py, pz)
-			end
-
-			-- build animation map for this enemy
-			if mod.DEBUG then
-				--mod.init_breed_anim_db(unit, breed, breed.name)
-			end
-
-			local breed_tags = breed and breed.tags
-			if breed_tags and (breed_tags.horde or breed_tags.roamer) then
-				_horde_units_all[#_horde_units_all + 1] = unit
-			end
-
-			-- DO NOT ADD WIDGETS FOR THESE BREEDS:
-			if breed.name == "sand_vortex" or breed.name == "nurgle_flies" or breed.name == "attack_valkyrie" then
-				goto skip_breed
-			end
-
-			if fs.spatial_culling then
-				local gx = math_floor(px * INV_CULL_CELL)
-				local gy = math_floor(py * INV_CULL_CELL)
-
-				local score = _get_priority(breed_type, dist_sq, forward_bonus, unit)
-
-				local key = gx * 73856093 + gy * 19349663
-				local list = _get_cull_cell(key)
-
-				local pool_count = _cull_pool_count
-				local e = _cull_pool[pool_count]
-
-				if e then
-					_cull_pool[pool_count] = nil
-					_cull_pool_count = pool_count - 1
-				else
-					e = {}
+					if entry then
+						entry._los_ok = los_ok
+						entry._los_checked_at = now
+					end
 				end
 
-				e.unit = unit
-				e.score = score
-				e.dist_sq = dist_sq
-				e.forward_bonus = forward_bonus
+				local keep_unit = true
 
-				e.unit_data_ext = unit_data_ext
-				e.breed = breed
-				e.breed_type = breed_type
+				if not los_ok and not fs.spatial_culling then
+					if entry or mod.enemy_markers[unit] or mod.enemy_healthbars[unit] or mod.enemy_debuffs[unit] then
+						mod.force_remove_unit_markers(unit)
 
-				e.x = px
-				e.y = py
-				e.z = pz
+						if mod._cleanup_unit_health_data then
+							mod._cleanup_unit_health_data(unit)
+						end
+					end
 
-				e.los_ok = los_ok
-
-				list[#list + 1] = e
-
-				goto skip_breed
-			else
-				if not entry then
-					cache[unit] = {
-						unit = unit,
-						seen = true,
-
-						dead = false,
-
-						health_ext = ScriptUnit_has_extension(unit, "health_system"),
-						unit_data_ext = unit_data_ext,
-						behavior_ext = ScriptUnit_has_extension(unit, "behavior_system"),
-
-						is_horde = _is_horde_from_breed(unit, breed),
-
-						breed = breed,
-						breed_name = breed and breed.name,
-						breed_type = breed_type,
-
-						special_attack_event = nil,
-						special_attack_imminent = false,
-						special_attack_timer = 0,
-
-						alert_outline = false,
-						stagger_outline = false,
-						outline_name = nil,
-
-						alert_healthbar = false,
-
-						_ei_marker_created = false,
-						_los_ok = los_ok,
-
-						_ei_widget_active = true,
-					}
-					_register_enemy(unit)
+					_unregister_enemy(unit)
+					cache[unit] = nil
 					mod.marked_dead[unit] = nil
-				else
-					entry.seen = true
-					mod.store_enemy_position(entry, px, py, pz)
-					entry._los_ok = los_ok
-					mod.marked_dead[unit] = nil
-					entry._dead_at = nil
-					entry._ei_widget_active = true
-					_active_widget_units[#_active_widget_units + 1] = unit
+					keep_unit = false
+				end
+
+				if keep_unit then
+					if not pos then
+						pos = Unit.world_position(unit, 1, _scan_pos_vec)
+					end
+
+					if pos then
+						local px, py, pz = pos.x, pos.y, pos.z
+						local dx = px - current_pos.x
+						local dy = py - current_pos.y
+						local dz = pz - current_pos.z
+						local dist_sq = dx * dx + dy * dy + dz * dz
+
+						local unit_data_ext = entry and entry.unit_data_ext
+
+						if not unit_data_ext then
+							unit_data_ext = ScriptUnit_has_extension(unit, "unit_data_system")
+						end
+
+						local breed = nil
+						if unit_data_ext then
+							breed = entry and entry.breed
+							if not breed then
+								breed = unit_data_ext:breed()
+							end
+						end
+
+						local breed_type = nil
+						if breed then
+							breed_type = entry and entry.breed_type
+							if not breed_type then
+								breed_type = mod.find_breed_category(unit, breed)
+							end
+						end
+
+						if unit_data_ext and breed then
+							if not breed_type then
+								breed_type = "enemy"
+							end
+
+							if entry then
+								mod.store_enemy_position(entry, px, py, pz)
+							end
+
+							local breed_tags = breed and breed.tags
+							if breed_tags and (breed_tags.horde or breed_tags.roamer) then
+								_horde_units_all[#_horde_units_all + 1] = unit
+							end
+
+							local breed_name = breed.name
+							if breed_name ~= "sand_vortex" and breed_name ~= "nurgle_flies" and breed_name ~= "attack_valkyrie" then
+								if fs.spatial_culling then
+									local gx = math_floor(px * INV_CULL_CELL)
+									local gy = math_floor(py * INV_CULL_CELL)
+
+									local score = _get_priority(breed_type, dist_sq, forward_bonus, unit)
+
+									local key = gx * 73856093 + gy * 19349663
+									local list = _get_cull_cell(key)
+
+									local pool_count = _cull_pool_count
+									local e = _cull_pool[pool_count]
+
+									if e then
+										_cull_pool[pool_count] = nil
+										_cull_pool_count = pool_count - 1
+									else
+										e = {}
+									end
+
+									e.unit = unit
+									e.score = score
+									e.dist_sq = dist_sq
+									e.forward_bonus = forward_bonus
+
+									e.unit_data_ext = unit_data_ext
+									e.breed = breed
+									e.breed_type = breed_type
+
+									e.x = px
+									e.y = py
+									e.z = pz
+
+									e.los_ok = los_ok
+
+									list[#list + 1] = e
+								else
+									if not entry then
+										cache[unit] = {
+											unit = unit,
+											seen = true,
+
+											dead = false,
+
+											health_ext = ScriptUnit_has_extension(unit, "health_system"),
+											unit_data_ext = unit_data_ext,
+											behavior_ext = ScriptUnit_has_extension(unit, "behavior_system"),
+
+											is_horde = _is_horde_from_breed(unit, breed),
+
+											breed = breed,
+											breed_name = breed_name,
+											breed_type = breed_type,
+
+											special_attack_event = nil,
+											special_attack_imminent = false,
+											special_attack_timer = 0,
+
+											alert_outline = false,
+											stagger_outline = false,
+											outline_name = nil,
+
+											alert_healthbar = false,
+
+											_ei_marker_created = false,
+											_los_ok = los_ok,
+
+											_ei_widget_active = true,
+										}
+										_register_enemy(unit)
+										mod.marked_dead[unit] = nil
+									else
+										entry.seen = true
+										mod.store_enemy_position(entry, px, py, pz)
+										entry._los_ok = los_ok
+										mod.marked_dead[unit] = nil
+										entry._dead_at = nil
+										entry._ei_widget_active = true
+										_active_widget_units[#_active_widget_units + 1] = unit
+									end
+								end
+							end
+						end
+					end
 				end
 			end
-			::skip_breed::
 		end
 	end
 
@@ -2111,6 +2103,26 @@ mod.do_aim_raycast = function(candidates, candidate_count)
 	end
 end
 
+mod.unit_is_tagged = function(unit, smart_tag_system)
+	if not smart_tag_system then
+		return false
+	end
+
+	if not unit then
+		return false
+	end
+
+	if smart_tag_system._all_tags then
+		for tag_id, context in pairs(smart_tag_system._all_tags) do
+			if context._target_unit and context._target_unit == unit then
+				return true
+			end
+		end
+	end
+
+	return false
+end
+
 mod.do_tagged_scan = function(candidates, candidate_count)
 	local tagged = mod.tagged_units
 
@@ -2133,7 +2145,7 @@ mod.do_tagged_scan = function(candidates, candidate_count)
 			local unit = candidates[i].unit
 
 			if unit and HEALTH_ALIVE[unit] and Unit_alive(unit) then
-				if smart_tag_system:unit_tag_id(unit) then
+				if mod.unit_is_tagged(unit, smart_tag_system) then
 					tagged[unit] = true
 				end
 			end
@@ -2147,7 +2159,7 @@ mod.do_tagged_scan = function(candidates, candidate_count)
 			local entry = cache[unit]
 
 			if entry and entry.seen and mod.detect_alive(unit) then
-				if smart_tag_system:unit_tag_id(unit) then
+				if smart_tag_system:unit_tag_ids(unit) then
 					tagged[unit] = true
 				end
 			end
@@ -2270,8 +2282,7 @@ mod.update_enemies = function(dt, t)
 
 						local dist_sq = dx * dx + dy * dy + dz * dz
 
-						local max_dist_sq =
-							_get_enemy_max_dist_sq(entry)
+						local max_dist_sq = _get_enemy_max_dist_sq(entry)
 
 						if dist_sq <= max_dist_sq and widget_active then
 							if markers_enable then
