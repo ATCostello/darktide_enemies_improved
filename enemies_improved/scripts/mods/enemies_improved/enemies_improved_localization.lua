@@ -304,6 +304,10 @@ table.insert(localisations_to_add, {
 		["zh-cn"] = "毒素/剧毒",
 	},
 
+	holy = {
+		en = "Sanctification",
+	},
+
 	rending = {
 		en = "Rending",
 		ru = "Пробивание",
@@ -1686,7 +1690,7 @@ table.insert(localisations_to_add, {
 	markers_horde_enable_tooltip = {
 		en = "Enables the overhead marker for horde enemies, such as poxwalkers.",
 		ru = "Включает маркеры над головами для орды врагов, например, чумных ходоков.",
-		["zh-cn"] = "为疫变步行者等尸潮怪显示头顶标记。",
+		["zh-cn"] = "为疫变步行者等尸潮怪显��头顶标记。",
 	},
 	markers_non_horde_enable = {
 		en = "Enable Overhead Markers for non-horde enemies?",

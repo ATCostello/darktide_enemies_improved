@@ -1278,7 +1278,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	local breed = content.breed
 	local debuffs = content.debuffs or {}
 	local keywords = content.keywords or {}
-	--dbg_b =content
+	--dbg_b = content
 
 	local entry = mod.enemy_cache[unit]
 	local breed_name = entry and entry.breed_name
@@ -1292,7 +1292,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 		return
 	end
 
-	-- Gather active debuffs that we care about
+	-- Gather active debuffs
 	widget._active = widget._active or {}
 	local active = widget._active
 	local active_count = 0
