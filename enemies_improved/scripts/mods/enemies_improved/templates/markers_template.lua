@@ -634,6 +634,8 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 		line_of_sight_progress = 1
 	end
 
+	content.line_of_sight_progress = line_of_sight_progress
+
 	local bar_color = mod.BREED_COLOURS and mod.BREED_COLOURS[content.breed_type]
 		or mod.BREED_COLOURS and mod.BREED_COLOURS.melee_horde
 		or { 255, 255, 0, 0 }
