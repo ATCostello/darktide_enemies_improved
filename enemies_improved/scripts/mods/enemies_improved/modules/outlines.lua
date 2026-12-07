@@ -132,7 +132,7 @@ mod.remove_outline = function(unit, outline, outline_system)
 		outline_system:remove_outline(unit, outline)
 	end
 
-	local finished = false
+	--[[local finished = false
 
 	while not finished do
 		if outline_system and outline_system:has_outline(unit, outline) then
@@ -140,7 +140,7 @@ mod.remove_outline = function(unit, outline, outline_system)
 		else
 			finished = true
 		end
-	end
+	end]]
 end
 
 mod.add_outline = function(unit, outline, outline_system)
