@@ -24,6 +24,7 @@ local REQUIRED_UI_PACKAGES = {
 	"packages/ui/views/talent_builder_view/ogryn",
 	"packages/ui/views/talent_builder_view/talent_builder_view",
 	"packages/ui/views/expedition_view/expedition_view",
+	"packages/ui/views/inventory_cosmetics_view/inventory_cosmetics_view",
 }
 
 mod._required_ui_packages = REQUIRED_UI_PACKAGES

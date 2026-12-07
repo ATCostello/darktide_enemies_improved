@@ -16,5 +16,6 @@ return {
 		"packages/ui/views/masteries_overview_view/masteries_overview_view",
 		"packages/ui/views/contracts_view/contracts_view",
 		"packages/ui/material_sets/circumstances",
+		"packages/ui/views/inventory_cosmetics_view/inventory_cosmetics_view",
 	},
 }

@@ -303,13 +303,14 @@ function P3D.new(view)
 	self.ws = ws
 	self._guard_set = true
 
-	if type(ws.spawn_level) == "function" and can_get("level", PREVIEW_LEVEL) then
-		ws:spawn_level(PREVIEW_LEVEL)
-
-		crumb("level " .. PREVIEW_LEVEL)
-	else
-		crumb("level skipped (unavailable)")
-	end
+	-- custom level was causing crashes, so forcing blank, as that works well.
+	--if type(ws.spawn_level) == "function" and can_get("level", PREVIEW_LEVEL) then
+	--	ws:spawn_level(PREVIEW_LEVEL)
+	--
+	--	crumb("level " .. PREVIEW_LEVEL)
+	--else
+	--	crumb("level skipped (unavailable)")
+	--end
 
 	crumb("create viewport")
 
