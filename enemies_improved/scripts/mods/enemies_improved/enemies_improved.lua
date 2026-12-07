@@ -28,7 +28,7 @@ local os_clock = os.clock
 
 -- debug mode toggle!!!
 mod.DEBUG = false
-dbg_ei = mod
+
 if mod.DEBUG then
 	dbg_mod = mod
 end
@@ -521,7 +521,7 @@ mod.on_game_state_changed = function(state, state_name)
 	mod.clear_caches()
 
 	if mod.DEBUG and mod.anim_db_dirty then
-		--mod.save_anim_db()
+		mod.save_anim_db()
 	end
 end
 
@@ -1413,6 +1413,10 @@ mod.scan_enemies = function()
 								breed_type = "enemy"
 							end
 
+							if mod.DEBUG then
+								--mod.init_breed_anim_db(unit, breed, breed.name)
+							end
+
 							if entry then
 								mod.store_enemy_position(entry, px, py, pz)
 							end
@@ -1423,7 +1427,11 @@ mod.scan_enemies = function()
 							end
 
 							local breed_name = breed.name
-							if breed_name ~= "sand_vortex" and breed_name ~= "nurgle_flies" and breed_name ~= "attack_valkyrie" then
+							if
+								breed_name ~= "sand_vortex"
+								and breed_name ~= "nurgle_flies"
+								and breed_name ~= "attack_valkyrie"
+							then
 								if fs.spatial_culling then
 									local gx = math_floor(px * INV_CULL_CELL)
 									local gy = math_floor(py * INV_CULL_CELL)

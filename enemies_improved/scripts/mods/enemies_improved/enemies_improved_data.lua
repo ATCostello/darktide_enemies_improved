@@ -38,6 +38,11 @@ mod.debuff_styles = {
 		colour = { 255, 50, 255, 20 },
 	},
 
+	holy = {
+		icon = "content/ui/materials/icons/system/escape/achievements",
+		colour = { 255, 255, 225, 0 },
+	},
+
 	rending = {
 		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_rotten_armor",
 		colour = { 255, 172, 115, 255 },
@@ -105,6 +110,7 @@ mod.debuffs = {
 	bleeding = { name = "bleeding", type = "dot", group = "bleed" },
 	electrocuted = { name = "electrocuted", type = "dot", group = "shock" },
 	burning = { name = "burning", type = "dot", group = "fire" },
+	holy = { name = "holy", type = "dot", group = "holy" },
 
 	-- DOT
 	bleed = { name = "bleed", type = "dot", group = "bleed" },
@@ -263,6 +269,7 @@ mod.debuffs = {
 	staggered = { name = "staggered", type = "utility", group = "stagger" },
 
 	in_smoke_fog = { name = "in_smoke_fog", type = "utility", group = "blind" },
+	concealed = { name = "concealed", type = "utility", group = "blind" },
 
 	toxin_damage_debuff = { name = "toxin_damage_debuff", type = "utility", group = "toxin" },
 	toxin_damage_debuff_monster = { name = "toxin_damage_debuff_monster", type = "utility", group = "toxin" },
