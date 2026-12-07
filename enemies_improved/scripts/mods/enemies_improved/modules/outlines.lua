@@ -124,19 +124,23 @@ mod._clear_outline_caches = function()
 end
 
 mod.remove_outline = function(unit, outline, outline_system)
+	if not outline_system or not unit or not Unit.alive(unit) or not outline then
+		return
+	end
+
 	if unit and outline and outline_system and Unit.alive(unit) then
 		outline_system:remove_outline(unit, outline)
 	end
 
-	local finished = false
+	--[[local finished = false
 
 	while not finished do
-		if outline_system:has_outline(unit, outline) then
+		if outline_system and outline_system:has_outline(unit, outline) then
 			outline_system:remove_outline(unit, outline)
 		else
 			finished = true
 		end
-	end
+	end]]
 end
 
 mod.add_outline = function(unit, outline, outline_system)
