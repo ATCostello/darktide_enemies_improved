@@ -306,6 +306,7 @@ table.insert(localisations_to_add, {
 
 	holy = {
 		en = "Sanctification",
+		["zh-cn"] = "圣化",
 	},
 
 	rending = {
@@ -962,9 +963,11 @@ table.insert(localisations_to_add, {
 	},
 	depth_fading_amount = {
 		en = "Depth Fading Amount",
+		["zh-cn"] = "深度淡化强度",
 	},
 	depth_fading_amount_tooltip = {
 		en = "The amount the enemies improved widgets will be dimmed with distance and/or enemies infront of them. A lower value means more fading, higher means less fading. Good values are generally around 0.6-0.9.",
+		["zh-cn"] = "敌人增强UI组件随距离、或是被前方敌人遮挡时变暗的程度。数值越低淡化效果越强，越高则淡化越弱。推荐取值一般在0.6–0.9之间。",
 	},
 	spatial_culling = {
 		en = "Enable Spatial Culling?",
@@ -974,13 +977,15 @@ table.insert(localisations_to_add, {
 	spatial_culling_tooltip = {
 		en = "Toggle spatial culling for Enemies Improved UI elements.\n\nThe culling essentially gives each enemy a priority based on their distance to the player, their class, and if you're looking close to them… and then hides ones that are further/less priority. So in a dense cluster, you'll see all the front running enemies, and important elites like disablers, snipers, daemonhosts etc. But the others at the back/in the middle of the group won't even get counted/included until they become at the front.\n\nHelps FPS in dense elite hordes.\n\n\nSTRONGLY SUGGEST KEEPING THIS ENABLED",
 		ru = "Включает пространственное отсечение для элементов интерфейса Улучшенных врагов. Каждому врагу присваивается приоритет на основе расстояния до игрока, его класса и того, смотрите ли вы на него. Враги с более низким приоритетом скрываются. Это позволяет видеть передних врагов и важных элитных (обездвиживателей, снайперов, демонхостов) в плотной группе, а задние/средние не отображаются, пока не окажутся спереди. Помогает сохранить FPS в плотных скоплениях элитной орды.",
-		["zh-cn"] = "为UI元素启用空间筛选，根据距离、类型优先级隐藏远处敌人，提升密集怪群时的帧率。",
+		["zh-cn"] = "开关敌人增强UI元素的空间剔除功能。\n\n该剔除机制会根据敌人与玩家的距离、敌人种类、是否在你的视野附近，为每个敌人分配优先级，隐藏距离更远、优先级更低的敌人。在敌人扎堆时，你能看到前排敌人以及瘫痪者、狙击手、恶魔宿主这类关键精英；而队伍中间、后排的敌人不会被纳入统计，直到它们移动到前排。\n\n精英怪密集时可以提升帧率。\n\n\n强烈建议保持开启",
 	},
 	max_active_enemies = {
 		en = "Max Active Enemies",
+		["zh-cn"] = "最大激活敌人数量",
 	},
 	max_active_enemies_tooltip = {
 		en = "Set a limit on the number of enemies active at once. This is the largest gain for performance, and should be used alongside the spatial culling setting for best results. Darktide struggles rendering more than around 40-50 widgets at once, so using this setting at a lower value (i.e. 25) will massively help performance in dense enemy situations.",
+	    ["zh-cn"] = "限制同时激活UI的敌人数量。该选项对性能提升效果最明显，建议配合空间剔除一起使用以获得最佳效果。暗潮同时渲染超过40–50个UI组件时压力较大，调低该数值（例如25）能在敌人密集场景大幅改善性能。",
 	},
 	check_line_of_sight = {
 		en = "Check for line of sight?",
@@ -1690,7 +1695,7 @@ table.insert(localisations_to_add, {
 	markers_horde_enable_tooltip = {
 		en = "Enables the overhead marker for horde enemies, such as poxwalkers.",
 		ru = "Включает маркеры над головами для орды врагов, например, чумных ходоков.",
-		["zh-cn"] = "为疫变步行者等尸潮怪显��头顶标记。",
+		["zh-cn"] = "为疫变步行者等尸潮怪显示头顶标记。",
 	},
 	markers_non_horde_enable = {
 		en = "Enable Overhead Markers for non-horde enemies?",
@@ -2004,15 +2009,19 @@ table.insert(localisations_to_add, {
 	},
 	hb_text_top_left_01_only_meatgrinder = {
 		en = "Only show above healthbar text in Meat Grinder?",
+		["zh-cn"] = "仅在训练场显示血条上方文字？",
 	},
 	hb_text_bottom_left_01_only_meatgrinder = {
 		en = "Only show below healthbar text 1 in Meat Grinder?",
+		["zh-cn"] = "仅在训练场显示血条下方文字1？",
 	},
 	hb_text_bottom_left_02_only_meatgrinder = {
 		en = "Only show below healthbar text 2 in Meat Grinder?",
+		["zh-cn"] = "仅在训练场显示血条下方文字2？",
 	},
 	hb_text_only_meatgrinder_tooltip = {
 		en = "When enabled, this specific healthbar text slot is only shown while in the Meat Grinder (shooting range). Useful for testing layouts without cluttering normal gameplay.",
+		["zh-cn"] = "开启后，该血条文字位仅在训练场（射击靶场）显示。适合调试排版，避免在正式对局里界面杂乱。",
 	},
 	hb_gap_padding_scale = {
 		en = "Healthbar widget gap scale",
@@ -2854,7 +2863,7 @@ table.insert(localisations_to_add, {
 	debuff_names_fade = {
 		en = "Fade out debuffs",
 		ru = "Затухание ослаблений",
-		["zh-cn"] = "减益自动��出",
+		["zh-cn"] = "减益自动淡出",
 	},
 	debuff_names_fade_tooltip = {
 		en = "Toggles fading out of the text-based debuff names after a short delay.\n\nIf this is disabled, debuff names will always show when applied.",
@@ -3090,7 +3099,7 @@ table.insert(localisations_to_add, {
 	debuff_stack_on_icon_tooltip = {
 		en = "Toggle to move the stacks on top of the debuff icon.",
 		ru = "Пе��емещает количество поверх иконки ослабления.",
-		["zh-cn"] = "将层数数字显��在减益图标上方。",
+		["zh-cn"] = "将层数数字显示在减益图标上方。",
 	},
 	debuff_gap_padding_scale = {
 		en = "Row padding scale",
