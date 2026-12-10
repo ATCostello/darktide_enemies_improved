@@ -646,6 +646,7 @@ mod.default_outline_enabled = {
 local breeds_missing_outline_tag = {
 	cultist_ritualist = true,
 	cultist_assault = true,
+	chaos_poxwalker_spewer = true,
 }
 
 function mod.breed_missing_outline_tag(breed_name)
