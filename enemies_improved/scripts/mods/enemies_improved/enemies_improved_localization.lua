@@ -378,6 +378,11 @@ table.insert(localisations_to_add, {
 		ru = "Ослеплён",
 		["zh-cn"] = "致盲",
 	},
+	taunt = {
+		en = "Taunted",
+		ru = "Спровоцирован",
+		["zh-cn"] = "嘲讽",
+	},
 
 	-- Debuffs Localisation
 	bleed = {
@@ -419,6 +424,11 @@ table.insert(localisations_to_add, {
 		en = "Blinded (Smoke Grenade)",
 		ru = "Ослеплён (Дымовая граната)",
 		["zh-cn"] = "致盲（烟雾雷）",
+	},
+	dauntless_taunted = {
+		en = "Taunted",
+		ru = "Спровоцирован",
+		["zh-cn"] = "嘲讽",
 	},
 	warp_fire = {
 		en = "Warpfire",
@@ -985,7 +995,7 @@ table.insert(localisations_to_add, {
 	},
 	max_active_enemies_tooltip = {
 		en = "Set a limit on the number of enemies active at once. This is the largest gain for performance, and should be used alongside the spatial culling setting for best results. Darktide struggles rendering more than around 40-50 widgets at once, so using this setting at a lower value (i.e. 25) will massively help performance in dense enemy situations.",
-	    ["zh-cn"] = "限制同时激活UI的敌人数量。该选项对性能提升效果最明显，建议配合空间剔除一起使用以获得最佳效果。暗潮同时渲染超过40–50个UI组件时压力较大，调低该数值（例如25）能在敌人密集场景大幅改善性能。",
+		["zh-cn"] = "限制同时激活UI的敌人数量。该选项对性能提升效果最明显，建议配合空间剔除一起使用以获得最佳效果。暗潮同时渲染超过40–50个UI组件时压力较大，调低该数值（例如25）能在敌人密集场景大幅改善性能。",
 	},
 	check_line_of_sight = {
 		en = "Check for line of sight?",
@@ -2863,7 +2873,7 @@ table.insert(localisations_to_add, {
 	debuff_names_fade = {
 		en = "Fade out debuffs",
 		ru = "Затухание ослаблений",
-		["zh-cn"] = "减益自动淡出",
+		["zh-cn"] = "减益自动��出",
 	},
 	debuff_names_fade_tooltip = {
 		en = "Toggles fading out of the text-based debuff names after a short delay.\n\nIf this is disabled, debuff names will always show when applied.",
@@ -3099,7 +3109,7 @@ table.insert(localisations_to_add, {
 	debuff_stack_on_icon_tooltip = {
 		en = "Toggle to move the stacks on top of the debuff icon.",
 		ru = "Пе��емещает количество поверх иконки ослабления.",
-		["zh-cn"] = "将层数数字显示在减益图标上方。",
+		["zh-cn"] = "将层数数字显��在减益图标上方。",
 	},
 	debuff_gap_padding_scale = {
 		en = "Row padding scale",

@@ -12,6 +12,7 @@ local math_max = math.max
 local math_lerp = math.lerp
 local math_floor = math.floor
 local next = next
+local Managers = Managers
 
 local MAX_ROWS = 10
 local BOSS_DEBUFF_X_START = 50
@@ -52,6 +53,73 @@ local function best_stat_buff_percentage(stat_buffs, stacks)
 		end
 	end
 	return best
+end
+
+local function find_dauntless_banner_unit(template_context)
+	local owner_unit = template_context.owner_unit
+	local unit = template_context.unit
+
+	if not owner_unit or not unit or not Unit.alive(unit) then
+		return nil
+	end
+
+	local player_unit_spawn = Managers.state and Managers.state.player_unit_spawn
+	local player = player_unit_spawn and player_unit_spawn:owner(owner_unit)
+	local owned_units = player and player.owned_units
+
+	if not owned_units then
+		return nil
+	end
+
+	local unit_position = Unit.world_position(unit, 1)
+	local closest_banner
+	local closest_distance_squared
+
+	for banner_unit in next, owned_units do
+		if Unit.alive(banner_unit) and Unit.get_data(banner_unit, "is_dauntless_banner") ~= nil then
+			local banner_position = Unit.world_position(banner_unit, 1)
+			local distance_squared = Vector3.distance_squared(banner_position, unit_position)
+
+			if not closest_distance_squared or distance_squared < closest_distance_squared then
+				closest_banner = banner_unit
+				closest_distance_squared = distance_squared
+			end
+		end
+	end
+
+	return closest_banner
+end
+
+local function resolve_conditional_switch_stat_buffs(buff, template)
+	local switch_stat_buffs = template.conditional_switch_stat_buffs
+	local switch_func = template.conditional_switch_stat_buffs_func
+
+	if not switch_stat_buffs or not switch_func then
+		return nil
+	end
+
+	local template_data = buff.template_data and buff:template_data()
+	local template_context = buff.template_context and buff:template_context()
+
+	if not template_data or not template_context then
+		return nil
+	end
+
+	local previous_source_unit = template_context.source_unit
+
+	if not previous_source_unit or not Unit.alive(previous_source_unit) then
+		template_context.source_unit = find_dauntless_banner_unit(template_context) or previous_source_unit
+	end
+
+	local index = switch_func(template_data, template_context)
+
+	template_context.source_unit = previous_source_unit
+
+	if not index then
+		return nil
+	end
+
+	return switch_stat_buffs[index]
 end
 
 local function collect_source_contributions(entry)
@@ -266,6 +334,9 @@ local function scan_boss_debuffs(unit, widget)
 					entry.name = keyword
 					entry.stacks = 1
 					entry.max_stacks = 1
+					entry.duration = nil
+					entry.stat_buffs = nil
+					entry.conditional_stat_buffs = nil
 					entry.type = "dot"
 					active[active_count] = entry
 				elseif debuff_type == "utility" and fs.debuff_utility_enable ~= false then
@@ -279,6 +350,9 @@ local function scan_boss_debuffs(unit, widget)
 					entry.name = keyword
 					entry.stacks = 1
 					entry.max_stacks = 1
+					entry.duration = nil
+					entry.stat_buffs = nil
+					entry.conditional_stat_buffs = nil
 					entry.type = "utility"
 					active[active_count] = entry
 				end
@@ -307,11 +381,19 @@ local function scan_boss_debuffs(unit, widget)
 						active[active_count] = entry
 					end
 					local template = buff:template()
+					local conditional_stat_buffs = template.conditional_stat_buffs
+
+					if template.conditional_switch_stat_buffs then
+						conditional_stat_buffs = resolve_conditional_switch_stat_buffs(buff, template)
+							or conditional_stat_buffs
+					end
+
 					entry.name = name
 					entry.stacks = stacks
 					entry.max_stacks = template.max_stacks
+					entry.duration = nil
 					entry.stat_buffs = template.stat_buffs
-					entry.conditional_stat_buffs = template.conditional_stat_buffs
+					entry.conditional_stat_buffs = conditional_stat_buffs
 					entry.type = "dot"
 				elseif debuff_type == "utility" and fs.debuff_keyword_enable then
 					local stacks = buff.stack_count and buff:stack_count() or buff.stacks and buff:stacks() or 1
@@ -330,11 +412,19 @@ local function scan_boss_debuffs(unit, widget)
 					if name == "increase_damage_taken" then
 						template.max_stacks = 1
 					end
+					local conditional_stat_buffs = template.conditional_stat_buffs
+
+					if template.conditional_switch_stat_buffs then
+						conditional_stat_buffs = resolve_conditional_switch_stat_buffs(buff, template)
+							or conditional_stat_buffs
+					end
+
 					entry.name = name
 					entry.stacks = stacks
 					entry.max_stacks = template.max_stacks
+					entry.duration = nil
 					entry.stat_buffs = template.stat_buffs
-					entry.conditional_stat_buffs = template.conditional_stat_buffs
+					entry.conditional_stat_buffs = conditional_stat_buffs
 					entry.type = "utility"
 				end
 			end

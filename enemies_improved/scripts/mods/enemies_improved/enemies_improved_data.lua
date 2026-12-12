@@ -68,6 +68,11 @@ mod.debuff_styles = {
 		colour = { 255, 200, 200, 200 },
 	},
 
+	taunt = {
+		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_rampaging_enemies",
+		colour = { 255, 255, 90, 40 },
+	},
+
 	damage_taken = {
 		icon = "content/ui/materials/hud/interactions/icons/enemy",
 		colour = { 255, 255, 185, 100 },
@@ -247,6 +252,24 @@ mod.debuffs = {
 		type = "utility",
 		group = "damage_taken",
 	},
+
+	-- Sister Novitiate Debuffs
+	dauntless_ability_banner_vs_monsters_damage_taken_multiplier = {
+		name = "dauntless_ability_banner_vs_monsters_damage_taken_multiplier",
+		type = "utility",
+		group = "damage_taken",
+	},
+	hordes_buff_dauntless_banner_ogryn_time_bomb = {
+		name = "hordes_buff_dauntless_banner_ogryn_time_bomb",
+		type = "utility",
+		group = "damage_taken",
+	},
+	dauntless_taunted = {
+		name = "dauntless_taunted",
+		type = "utility",
+		group = "taunt",
+	},
+
 	-- New weapon debuffs
 	phosphor_rending_debuff = {
 		name = "phosphor_rending_debuff",
