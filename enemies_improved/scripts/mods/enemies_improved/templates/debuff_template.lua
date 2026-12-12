@@ -63,8 +63,8 @@ local function compute_layout()
 	if fs.debuff_stack_on_icon then
 		stack_x = ((size[1] + (fs.debuff_gap_name_icon_offset * 10)) + (icon_size * 2)) * fs.text_scale - base_gap
 		col_step = (icon_size + (30 * fs.debuff_gap_padding_scale)) * fs.text_scale
-	elseif fs.debuff_stacks_enable == false then
-		col_step = (icon_size + (30 * fs.debuff_gap_padding_scale)) * fs.text_scale
+	--elseif fs.debuff_stacks_enable == false then
+	--	col_step = (icon_size + (30 * fs.debuff_gap_padding_scale)) * fs.text_scale
 	else
 		col_step = (icon_size + (60 * fs.debuff_gap_padding_scale)) * fs.text_scale
 	end
@@ -626,7 +626,10 @@ local function layout_rows(widget, scale, dt, ctx)
 
 				existing.duration = duration
 
-				if entry.duration_progress and (not existing.duration_progress or entry.duration_progress > existing.duration_progress) then
+				if
+					entry.duration_progress
+					and (not existing.duration_progress or entry.duration_progress > existing.duration_progress)
+				then
 					existing.duration_progress = entry.duration_progress
 				end
 
@@ -986,11 +989,11 @@ local function layout_rows(widget, scale, dt, ctx)
 				-- STACK
 				if fs.debuff_stack_on_icon then
 					local o = stack_text_style.offset
-					o[1] = stack_x + col_offset_x + base_offset - (calculate_icon_size())
+					o[1] = stack_x + col_offset_x + base_offset - (calculate_icon_size() / 1.5)
 					o[2] = base_y_fixed * y_scale + (calculate_icon_size() / 1.5)
 
 					local o = stack_text_style.default_offset
-					o[1] = stack_x + col_offset_x + base_offset - (calculate_icon_size())
+					o[1] = stack_x + col_offset_x + base_offset - (calculate_icon_size() / 1.5)
 					o[2] = base_y_fixed * y_scale + (calculate_icon_size() / 1.5)
 				else
 					local o = stack_text_style.offset
@@ -1176,13 +1179,11 @@ local function layout_rows(widget, scale, dt, ctx)
 				-- Update stack text
 				local stack_str = ""
 
-				if fs.debuff_stacks_enable == false then
-					stack_str = ""
-				elseif duration then
+				if fs.debuff_stacks_enable and duration then
 					stack_str = duration .. "s"
 				elseif stack_buff_percentage ~= "" then
 					stack_str = stack_buff_percentage .. "%"
-				else
+				elseif fs.debuff_stacks_enable then
 					if fs.debuff_stacks_show_x then
 						if fs.debuff_stacks_show_x_space then
 							stack_str = "x " .. stacks
