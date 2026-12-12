@@ -1,6 +1,8 @@
 local mod = get_mod("enemies_improved")
 
 local UIWidget = require("scripts/managers/ui/ui_widget")
+local DebuffDurationRing = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/debuff_duration_ring")
+local get_buff_duration_progress = DebuffDurationRing and DebuffDurationRing.get_progress
 local ScriptUnit_has_extension = ScriptUnit.has_extension
 local ScriptUnit_extension = ScriptUnit.extension
 local BuffSettings = require("scripts/settings/buff/buff_settings")
@@ -179,14 +181,18 @@ local function create_boss_debuff_widget_definition(group_index, x_offset, y_off
 	local ts = fs.text_scale or 1
 	local boss_font_size = fs.boss_debuff_stack_font_size or 14
 	local icon_sz = 27 * boss_icon_scale * ts
-	local row_step = math.max(icon_sz, boss_font_size * ts) + 4 * ts
+	local row_height = fs.debuff_stacks_enable == false and icon_sz or math.max(icon_sz, boss_font_size * ts)
+	local row_step = row_height + 4 * ts
 	local x_shift = x_offset
 
 	for i = 1, MAX_ROWS do
 		local icon_id = "debuff_icon_" .. i
+		local ring_id = "debuff_duration_ring_" .. i
 		local stack_text_id = "stack_counter_" .. i
 		local name_text_id = "debuff_name_" .. i
 		local row_offset_y = base_y + ((i - 1) * row_step)
+		local ring_size = icon_sz + 6 * ts
+		local ring_gap = (ring_size - icon_sz) * 0.5
 
 		content[icon_id] = nil
 		content[stack_text_id] = ""
@@ -210,6 +216,28 @@ local function create_boss_debuff_widget_definition(group_index, x_offset, y_off
 			default_size = { icon_sz + 1, icon_sz + 1 },
 			color = { 255, 0, 0, 0 },
 			default_alpha = 255,
+		}
+
+		passes[#passes + 1] = {
+			pass_type = "ei_debuff_duration_ring",
+			style_id = ring_id,
+			visibility_function = function(content, style)
+				return content[icon_id] ~= nil
+					and fs.debuff_duration_ring
+					and (style.progress or 0) > 0
+			end,
+		}
+		style[ring_id] = {
+			horizontal_alignment = "left",
+			vertical_alignment = "center",
+			offset = { BOSS_DEBUFF_X_START - ring_gap + x_shift, row_offset_y, 5 },
+			default_offset = { BOSS_DEBUFF_X_START - ring_gap + x_shift, row_offset_y, 5 },
+			size = { ring_size, ring_size },
+			default_size = { ring_size, ring_size },
+			color = { 255, 255, 255, 255 },
+			progress = 0,
+			thickness_ratio = 0.14,
+			segments = 28,
 		}
 
 		passes[#passes + 1] = {
@@ -313,6 +341,7 @@ local function scan_boss_debuffs(unit, widget)
 	local active = widget._active or {}
 	local active_count = 0
 	local split_debuff_types = fs.split_debuff_types
+	local keyword_progress = {}
 
 	for i = 1, #active do
 		active[i] = nil
@@ -335,6 +364,8 @@ local function scan_boss_debuffs(unit, widget)
 					entry.stacks = 1
 					entry.max_stacks = 1
 					entry.duration = nil
+					entry.duration_progress = nil
+					entry.keyword = true
 					entry.stat_buffs = nil
 					entry.conditional_stat_buffs = nil
 					entry.type = "dot"
@@ -351,6 +382,8 @@ local function scan_boss_debuffs(unit, widget)
 					entry.stacks = 1
 					entry.max_stacks = 1
 					entry.duration = nil
+					entry.duration_progress = nil
+					entry.keyword = true
 					entry.stat_buffs = nil
 					entry.conditional_stat_buffs = nil
 					entry.type = "utility"
@@ -365,6 +398,32 @@ local function scan_boss_debuffs(unit, widget)
 			local buff = buffs[i]
 			local name = buff:template_name()
 			local debuff_data = mod.debuffs[name]
+			local template = buff:template()
+			local duration_progress
+
+			if fs.debuff_duration_ring then
+				duration_progress = get_buff_duration_progress and get_buff_duration_progress(buff, template)
+
+				local template_keywords = template.keywords
+
+				if duration_progress and template_keywords then
+					local buff_duration = type(buff.duration) == "function" and buff:duration() or nil
+					local remaining = buff_duration and buff_duration * duration_progress or duration_progress
+
+					for keyword_index = 1, #template_keywords do
+						local keyword = template_keywords[keyword_index]
+						local current = keyword_progress[keyword]
+
+						if not current or remaining > current.remaining then
+							keyword_progress[keyword] = {
+								progress = duration_progress,
+								remaining = remaining,
+							}
+						end
+					end
+				end
+			end
+
 			if debuff_data then
 				local debuff_type = debuff_data.type
 				if debuff_type == "dot" and fs.debuff_dot_enable ~= false then
@@ -380,7 +439,6 @@ local function scan_boss_debuffs(unit, widget)
 						end
 						active[active_count] = entry
 					end
-					local template = buff:template()
 					local conditional_stat_buffs = template.conditional_stat_buffs
 
 					if template.conditional_switch_stat_buffs then
@@ -392,6 +450,8 @@ local function scan_boss_debuffs(unit, widget)
 					entry.stacks = stacks
 					entry.max_stacks = template.max_stacks
 					entry.duration = nil
+					entry.duration_progress = duration_progress
+					entry.keyword = nil
 					entry.stat_buffs = template.stat_buffs
 					entry.conditional_stat_buffs = conditional_stat_buffs
 					entry.type = "dot"
@@ -408,7 +468,6 @@ local function scan_boss_debuffs(unit, widget)
 						end
 						active[active_count] = entry
 					end
-					local template = buff:template()
 					if name == "increase_damage_taken" then
 						template.max_stacks = 1
 					end
@@ -423,10 +482,24 @@ local function scan_boss_debuffs(unit, widget)
 					entry.stacks = stacks
 					entry.max_stacks = template.max_stacks
 					entry.duration = nil
+					entry.duration_progress = duration_progress
+					entry.keyword = nil
 					entry.stat_buffs = template.stat_buffs
 					entry.conditional_stat_buffs = conditional_stat_buffs
 					entry.type = "utility"
 				end
+			end
+		end
+	end
+
+	for i = 1, active_count do
+		local entry = active[i]
+
+		if entry.keyword and entry.duration_progress == nil then
+			local keyword_entry = keyword_progress[entry.name]
+
+			if keyword_entry then
+				entry.duration_progress = keyword_entry.progress
 			end
 		end
 	end
@@ -479,6 +552,10 @@ local function scan_boss_debuffs(unit, widget)
 					duration = (existing.duration or 0) + (entry.duration or 0)
 				end
 				existing.duration = duration
+
+				if entry.duration_progress and (not existing.duration_progress or entry.duration_progress > existing.duration_progress) then
+					existing.duration_progress = entry.duration_progress
+				end
 				if entry.stat_buffs then
 					existing.stat_buffs = existing.stat_buffs or {}
 					for stat_name, val in pairs(entry.stat_buffs) do
@@ -501,6 +578,7 @@ local function scan_boss_debuffs(unit, widget)
 					stacks = entry.stacks,
 					max_stacks = entry.max_stacks,
 					duration = entry.duration,
+					duration_progress = entry.duration_progress,
 					stat_buffs = entry.stat_buffs and table.clone(entry.stat_buffs) or nil,
 					conditional_stat_buffs = entry.conditional_stat_buffs and table.clone(entry.conditional_stat_buffs)
 						or nil,
@@ -661,6 +739,7 @@ local function update_debuff_display(dt, t, widget)
 
 		local icon_style = style[icon_id]
 		local icon_shadow_style = style[icon_id .. "_shadow"]
+		local ring_style = style["debuff_duration_ring_" .. i]
 		local stack_text_style = style[stack_text_id]
 		local name_text_style = style[name_text_id]
 
@@ -678,6 +757,14 @@ local function update_debuff_display(dt, t, widget)
 				icon_shadow_style.size[2] = base_icon + 1
 				icon_shadow_style.default_size[1] = base_icon + 1
 				icon_shadow_style.default_size[2] = base_icon + 1
+			end
+			if ring_style then
+				local ring_size = base_icon + 6 * ts
+
+				ring_style.size[1] = ring_size
+				ring_style.size[2] = ring_size
+				ring_style.default_size[1] = ring_size
+				ring_style.default_size[2] = ring_size
 			end
 
 			local row_i
@@ -782,6 +869,13 @@ local function update_debuff_display(dt, t, widget)
 				o[2] = row_offset_y + y_shift
 			end
 
+			if ring_style then
+				local ring_gap = (ring_style.default_size[1] - icon_style.default_size[1]) * 0.5
+
+				ring_style.offset[1] = icon_style.default_offset[1] - ring_gap
+				ring_style.offset[2] = icon_style.default_offset[2]
+			end
+
 			local at_max_stacks = false
 			if not duration and max_stacks and stacks >= max_stacks then
 				stacks = max_stacks
@@ -826,7 +920,9 @@ local function update_debuff_display(dt, t, widget)
 				end
 
 				local stack_str = ""
-				if duration then
+				if fs.debuff_stacks_enable == false then
+					stack_str = ""
+				elseif duration then
 					stack_str = duration .. "s"
 				elseif stack_buff_percentage ~= "" then
 					stack_str = stack_buff_percentage .. "%"
@@ -883,6 +979,25 @@ local function update_debuff_display(dt, t, widget)
 					icon_style.color[4] = fs.outline_stagger_colour[4] or 255
 				end
 
+				if ring_style then
+					local progress = debuff.duration_progress
+
+					ring_style.progress = type(progress) == "number" and math_min(math_max(progress, 0), 1) or 0
+
+					if fs.debuff_duration_ring_colour_mode == "custom" then
+						local ring_colour = fs.debuff_duration_ring_colour or { 255, 255, 255, 255 }
+						ring_style.color[1] = ring_colour[1] or 255
+						ring_style.color[2] = ring_colour[2] or 255
+						ring_style.color[3] = ring_colour[3] or 255
+						ring_style.color[4] = ring_colour[4] or 255
+					else
+						ring_style.color[1] = icon_style.color[1] or 255
+						ring_style.color[2] = icon_style.color[2]
+						ring_style.color[3] = icon_style.color[3]
+						ring_style.color[4] = icon_style.color[4]
+					end
+				end
+
 				if fs.debuff_max_stacks_colour_toggle and at_max_stacks then
 					stack_text_style.text_color[2] = fs.debuff_max_stacks_colour[2] or 255
 					stack_text_style.text_color[3] = fs.debuff_max_stacks_colour[3] or 255
@@ -903,6 +1018,10 @@ local function update_debuff_display(dt, t, widget)
 			content[icon_id] = nil
 			content[stack_text_id] = nil
 			content[name_text_id] = nil
+
+			if ring_style then
+				ring_style.progress = 0
+			end
 		end
 	end
 end

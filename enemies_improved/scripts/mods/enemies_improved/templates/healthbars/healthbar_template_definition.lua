@@ -12,6 +12,22 @@ local _create_definition = function(template, scenegraph_id)
 	local initial_text_scale = fs.text_scale or 1
 	local initial_font_size = 16 * initial_text_scale
 
+	local function text_font_size(content, scale, option)
+		local font_size = initial_font_size * scale
+
+		if fs.hb_text_inside_bar and option == "health" then
+			local display_bar_height = content.scaled_bar_height
+
+			if not display_bar_height or display_bar_height <= 0 then
+				display_bar_height = bar_height * scale
+			end
+
+			font_size = math.min(font_size, math.max(display_bar_height * 0.9, 1))
+		end
+
+		return font_size
+	end
+
 	local bar_offset = { -bar_width * 0.5, 0, 0 }
 	local shield_bar_height = math.max(2, bar_height * 0.35)
 	local shield_bar_offset_y = -bar_height * 0.5 - shield_bar_height * 0.5 - 2
@@ -747,7 +763,7 @@ local _create_definition = function(template, scenegraph_id)
 			change_function = function(content, style)
 				local scale = content.distance_scale or 1
 
-				style.font_size = initial_font_size * scale
+				style.font_size = text_font_size(content, scale, fs.hb_text_top_left_01)
 			end,
 			visibility_function = function(content)
 				return (content.draw_hb == nil or content.draw_hb == true)
@@ -787,7 +803,7 @@ local _create_definition = function(template, scenegraph_id)
 			change_function = function(content, style)
 				local scale = content.distance_scale or 1
 
-				style.font_size = initial_font_size * scale
+				style.font_size = text_font_size(content, scale, fs.hb_text_bottom_left_01)
 			end,
 			visibility_function = function(content)
 				return (content.draw_hb == nil or content.draw_hb == true)
@@ -827,7 +843,7 @@ local _create_definition = function(template, scenegraph_id)
 			change_function = function(content, style)
 				local scale = content.distance_scale or 1
 
-				style.font_size = initial_font_size * scale
+				style.font_size = text_font_size(content, scale, fs.hb_text_bottom_left_02)
 			end,
 			visibility_function = function(content)
 				return (content.draw_hb == nil or content.draw_hb == true)

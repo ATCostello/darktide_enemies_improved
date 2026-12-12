@@ -283,7 +283,7 @@ PAGE.healthbars = function(B, S)
 	B.settings({ "vanguard_shield_bar_enable", "vanguard_shield_bar_colour_rgb" }, HB)
 	B.sub("ei_sec_text_lines")
 	B.settings({
-		"hb_enable_text", "hb_text_alignment",
+		"hb_enable_text", "hb_text_inside_bar", "hb_text_alignment",
 		"hb_text_top_left_01", "hb_text_top_left_01_only_meatgrinder",
 		"hb_text_bottom_left_01", "hb_text_bottom_left_01_only_meatgrinder",
 		"hb_text_bottom_left_02", "hb_text_bottom_left_02_only_meatgrinder",
@@ -447,11 +447,15 @@ PAGE.debuffs = function(B, S)
 	B.sub("ei_sec_icons")
 	B.setting("debuff_icons", DB)
 	B.setting("debuff_icon_scale", "debuff_icons")
+	B.setting("debuff_duration_ring", "debuff_icons")
+	B.setting("debuff_duration_ring_colour_mode", "debuff_duration_ring")
+	B.setting("debuff_duration_ring_colour_rgb", "debuff_duration_ring")
 	B.sub("ei_sec_names")
 	B.setting("debuff_names", DB)
 	B.settings({ "debuffs_abrv", "debuff_names_fade", "debuff_names_font_size" }, "debuff_names")
 	B.sub("ei_sec_stacks")
 	B.settings({
+		"debuff_stacks_enable",
 		"debuff_stacks_show_x", "debuff_stacks_show_x_space", "debuff_stack_on_icon", "debuff_stacks_icon_colour",
 		"debuff_stacks_font_size", "debuff_max_stacks_scale", "debuff_max_stacks_colour_toggle",
 	}, DB)

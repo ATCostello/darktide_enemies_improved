@@ -1005,6 +1005,7 @@ local function fill_worn_rows(rows, count, worn, skip_stagger)
 			entry.max_stacks = f.max_stacks
 			entry.type = f.type
 			entry.duration = nil
+			entry.duration_progress = nil
 			entry.stat_buffs = f.stat_buffs
 			entry.conditional_stat_buffs = f.conditional_stat_buffs
 			entry.combined = nil
@@ -1106,6 +1107,7 @@ function Preview:_apply_widget_state(fs, dt, t)
 			entry.max_stacks = 1
 			entry.type = "utility"
 			entry.duration = math_floor((2.5 - time % 2.5) * 10) / 10
+			entry.duration_progress = (2.5 - time % 2.5) / 2.5
 			entry.stat_buffs = nil
 			entry.conditional_stat_buffs = nil
 			entry.combined = nil

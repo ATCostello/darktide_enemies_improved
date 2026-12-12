@@ -1997,6 +1997,16 @@ table.insert(localisations_to_add, {
 		ru = "Включает текст на полоске здоровья (имя, цифры здоровья, тип брони). Если отключено, текст скрыт, но полоса может отображаться.",
 		["zh-cn"] = "开关血条上的文字（敌人名称、血量数值、护甲类型），关闭文字后血量条依旧正常显示。",
 	},
+	hb_text_inside_bar = {
+		en = "Show health text inside the bar?",
+		ru = "Показывать текст здоровья внутри полоски?",
+		["zh-cn"] = "在血条内部显示血量文字？",
+	},
+	hb_text_inside_bar_tooltip = {
+		en = "Moves any health text slots (the ones set to 'health') inside the healthbar, centred vertically. The text scales down to fit the bar height and grows back up to your text size setting.",
+		ru = "Перемещает слоты с текстом здоровья (установленные на «health») внутрь полоски здоровья по центру по вертикали. Текст уменьшается, чтобы поместиться по высоте полоски, и увеличивается до вашего размера текста.",
+		["zh-cn"] = "将设置为“health”的血量文字槽位移到血条内部并垂直居中。文字会自动缩小以适应血条高度，并在空间允许时放大到你的文字大小设置。",
+	},
 	hb_y_offset = {
 		en = "Adjust Y offset for healthbars",
 		ru = "Смещение Y для полосок здоровья",
@@ -2940,6 +2950,61 @@ table.insert(localisations_to_add, {
 		ru = "Решите, показывать ли иконки ослаблений.",
 		["zh-cn"] = "选择是否显示减益效果图标。",
 	},
+	debuff_duration_ring = {
+		en = "Toggle Debuff Duration Ring",
+		ru = "Включить кольцо длительности ослаблений",
+		["zh-cn"] = "显示减益持续时间环",
+	},
+	debuff_duration_ring_tooltip = {
+		en = "Draw a ring around each debuff icon that empties anti-clockwise as the debuff runs out. Only timed debuffs show a ring.",
+		ru = "Рисует кольцо вокруг каждой иконки ослабления, которое опустошается против часовой стрелки по мере окончания эффекта. Кольцо отображается только для временных ослаблений.",
+		["zh-cn"] = "在每个减益图标周围绘制一个圆环，随时间逆时针减少。只有限时减益才显示圆环。",
+	},
+	debuff_duration_ring_colour_mode = {
+		en = "Duration Ring Colour",
+		ru = "Цвет кольца длительности",
+		["zh-cn"] = "持续时间环颜色",
+	},
+	debuff_duration_ring_colour_mode_tooltip = {
+		en = "Choose whether the duration ring follows the debuff icon colour or uses your own custom colour.",
+		ru = "Выберите, будет ли кольцо длительности следовать цвету иконки ослабления или использовать ваш собственный цвет.",
+		["zh-cn"] = "选择持续时间环跟随减益图标颜色，或使用自定义颜色。",
+	},
+	ring_colour_mode_icon = {
+		en = "Follow icon colour",
+		ru = "Как у иконки",
+		["zh-cn"] = "跟随图标颜色",
+	},
+	ring_colour_mode_custom = {
+		en = "Specify colour",
+		ru = "Указать цвет",
+		["zh-cn"] = "指定颜色",
+	},
+	debuff_duration_ring_colour_A = {
+		en = "Duration Ring Alpha",
+		ru = "Прозрачность кольца длительности",
+		["zh-cn"] = "持续时间环透明度",
+	},
+	debuff_duration_ring_colour_R = {
+		en = "Duration Ring Red",
+		ru = "Красный канал кольца длительности",
+		["zh-cn"] = "持续时间环红色",
+	},
+	debuff_duration_ring_colour_G = {
+		en = "Duration Ring Green",
+		ru = "Зелёный канал кольца длительности",
+		["zh-cn"] = "持续时间环绿色",
+	},
+	debuff_duration_ring_colour_B = {
+		en = "Duration Ring Blue",
+		ru = "Синий канал кольца длительности",
+		["zh-cn"] = "持续时间环蓝色",
+	},
+	debuff_duration_ring_colour_tooltip = {
+		en = "Used when the duration ring colour is set to 'Specify colour'. Alpha controls opacity.",
+		ru = "Используется, когда цвет кольца длительности установлен на «Указать цвет». Альфа управляет прозрачностью.",
+		["zh-cn"] = "当持续时间环颜色设置为“指定颜色”时使用，Alpha 控制透明度。",
+	},
 	debuff_stacks_icon_colour = {
 		en = "Debuff Stacks use Icon Colour?",
 		ru = "Количество ослаблений использует цвет иконки?",
@@ -3075,6 +3140,16 @@ table.insert(localisations_to_add, {
 		en = "Show 'X' on stacks?",
 		ru = "Показывать 'X' перед количеством?",
 		["zh-cn"] = "层数显示X",
+	},
+	debuff_stacks_enable = {
+		en = "Show debuff stacks?",
+		ru = "Показывать количество ослаблений?",
+		["zh-cn"] = "显示减益层数？",
+	},
+	debuff_stacks_enable_tooltip = {
+		en = "Toggle the debuff stack/percentage display. Disabling this hides all stack and percentage text, but the duration ring keeps showing.",
+		ru = "Переключает отображение количества/процентов ослаблений. При отключении скрывается весь текст количества и процентов, но кольцо длительности продолжает отображаться.",
+		["zh-cn"] = "开关减益层数/百分比显示。关闭后会隐藏所有层数和百分比文字，但持续时间环仍然显示。",
 	},
 	debuff_stacks_show_x_tooltip = {
 		en = "Toggle to show the 'X' on the debuff stacks, meaning the multiplier. If disabled, will just show the number.",

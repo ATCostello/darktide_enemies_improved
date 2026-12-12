@@ -1832,6 +1832,12 @@ table.insert(mod.settings_widgets, {
 			tooltip = "hb_enable_text_tooltip",
 		},
 		{
+			setting_id = "hb_text_inside_bar",
+			type = "checkbox",
+			default_value = false,
+			tooltip = "hb_text_inside_bar_tooltip",
+		},
+		{
 			setting_id = "hb_text_show_damage",
 			type = "checkbox",
 			default_value = false,
@@ -2767,6 +2773,12 @@ table.insert(mod.settings_widgets, {
 	tab = "Debuffs",
 	sub_widgets = {
 		{
+			setting_id = "debuff_stacks_enable",
+			type = "checkbox",
+			default_value = true,
+			tooltip = "debuff_stacks_enable_tooltip",
+		},
+		{
 			setting_id = "debuff_stacks_show_x",
 			type = "checkbox",
 			default_value = true,
@@ -2861,6 +2873,50 @@ table.insert(mod.settings_widgets, {
 			type = "checkbox",
 			default_value = true,
 			tooltip = "debuff_icons_tooltip",
+		},
+		{
+			setting_id = "debuff_duration_ring",
+			type = "checkbox",
+			default_value = true,
+			tooltip = "debuff_duration_ring_tooltip",
+		},
+		{
+			setting_id = "debuff_duration_ring_colour_mode",
+			type = "dropdown",
+			options = {
+				{ text = "ring_colour_mode_icon", value = "icon" },
+				{ text = "ring_colour_mode_custom", value = "custom" },
+			},
+			default_value = "icon",
+			tooltip = "debuff_duration_ring_colour_mode_tooltip",
+		},
+		{
+			setting_id = "debuff_duration_ring_colour_A",
+			type = "numeric",
+			default_value = 255,
+			range = { 0, 255 },
+			tooltip = "debuff_duration_ring_colour_tooltip",
+		},
+		{
+			setting_id = "debuff_duration_ring_colour_R",
+			type = "numeric",
+			default_value = 255,
+			range = { 0, 255 },
+			tooltip = "debuff_duration_ring_colour_tooltip",
+		},
+		{
+			setting_id = "debuff_duration_ring_colour_G",
+			type = "numeric",
+			default_value = 255,
+			range = { 0, 255 },
+			tooltip = "debuff_duration_ring_colour_tooltip",
+		},
+		{
+			setting_id = "debuff_duration_ring_colour_B",
+			type = "numeric",
+			default_value = 255,
+			range = { 0, 255 },
+			tooltip = "debuff_duration_ring_colour_tooltip",
 		},
 		{
 			setting_id = "debuff_icon_scale",

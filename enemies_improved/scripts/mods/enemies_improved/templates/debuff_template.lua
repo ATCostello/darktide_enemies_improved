@@ -6,6 +6,8 @@ local template = {}
 local BuffSettings = require("scripts/settings/buff/buff_settings")
 local stat_buff_types = BuffSettings.stat_buff_types
 local MinionState = require("scripts/utilities/minion_state")
+local DebuffDurationRing = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/debuff_duration_ring")
+local get_buff_duration_progress = DebuffDurationRing and DebuffDurationRing.get_progress
 
 -----------------------------------------------------------------------
 -- Cached settings
@@ -14,6 +16,7 @@ local NAME_FADE_IN = 0.15
 local NAME_VISIBLE = 4.0
 local NAME_FADE_OUT = 1
 local NAME_TOTAL = NAME_FADE_IN + NAME_VISIBLE + NAME_FADE_OUT
+local RING_MARGIN = 6
 
 local max_visible_rows_setting = 10
 local fs = mod.frame_settings
@@ -59,6 +62,8 @@ local function compute_layout()
 
 	if fs.debuff_stack_on_icon then
 		stack_x = ((size[1] + (fs.debuff_gap_name_icon_offset * 10)) + (icon_size * 2)) * fs.text_scale - base_gap
+		col_step = (icon_size + (30 * fs.debuff_gap_padding_scale)) * fs.text_scale
+	elseif fs.debuff_stacks_enable == false then
 		col_step = (icon_size + (30 * fs.debuff_gap_padding_scale)) * fs.text_scale
 	else
 		col_step = (icon_size + (60 * fs.debuff_gap_padding_scale)) * fs.text_scale
@@ -119,6 +124,7 @@ local math_min = math.min
 local math_max = math.max
 local math_lerp = math.lerp
 local math_floor = math.floor
+local math_clamp = math.clamp
 local next = next
 local Localize = Localize
 local ScriptUnit_extension = ScriptUnit.extension
@@ -152,8 +158,11 @@ template.create_widget_defintion = function(template, scenegraph_id)
 
 	for i = 1, max_rows do
 		local icon_id = "debuff_icon_" .. i
+		local ring_id = "debuff_duration_ring_" .. i
 		local stack_text_id = "stack_counter_" .. i
 		local name_text_id = "debuff_name_" .. i
+		local icon_size = 27 * fs.debuff_icon_scale * fs.text_scale
+		local ring_scale = icon_size > 0 and (icon_size + RING_MARGIN * fs.text_scale) / icon_size or 1
 
 		local row_offset_y = base_y - ((i - 1) * row_step)
 
@@ -200,6 +209,40 @@ template.create_widget_defintion = function(template, scenegraph_id)
 
 			color = { 255, 0, 0, 0 },
 			default_alpha = 255,
+		}
+
+		passes[#passes + 1] = {
+			pass_type = "ei_debuff_duration_ring",
+			style_id = ring_id,
+			visibility_function = function(content, style)
+				return content.dbf_built
+					and content[icon_id] ~= nil
+					and fs.debuff_icons
+					and fs.debuff_duration_ring
+					and (style.progress or 0) > 0
+			end,
+		}
+
+		style[ring_id] = {
+			horizontal_alignment = "right",
+			vertical_alignment = "center",
+			offset = {
+				icon_x + base_offset,
+				row_offset_y,
+				5,
+			},
+			default_offset = {
+				icon_x + base_offset,
+				row_offset_y,
+				5,
+			},
+			size = { icon_size, icon_size },
+			default_size = { icon_size, icon_size },
+			ring_scale = ring_scale,
+			color = { 255, 255, 255, 255 },
+			progress = 0,
+			thickness_ratio = 0.14,
+			segments = 28,
 		}
 
 		-- ICON
@@ -583,6 +626,10 @@ local function layout_rows(widget, scale, dt, ctx)
 
 				existing.duration = duration
 
+				if entry.duration_progress and (not existing.duration_progress or entry.duration_progress > existing.duration_progress) then
+					existing.duration_progress = entry.duration_progress
+				end
+
 				if entry.stat_buffs then
 					existing.stat_buffs = existing.stat_buffs or {}
 					for stat_name, val in pairs(entry.stat_buffs) do
@@ -606,6 +653,7 @@ local function layout_rows(widget, scale, dt, ctx)
 					stacks = entry.stacks,
 					max_stacks = entry.max_stacks,
 					duration = entry.duration,
+					duration_progress = entry.duration_progress,
 					stat_buffs = entry.stat_buffs and table.clone(entry.stat_buffs) or nil,
 					conditional_stat_buffs = entry.conditional_stat_buffs and table.clone(entry.conditional_stat_buffs)
 						or nil,
@@ -857,6 +905,7 @@ local function layout_rows(widget, scale, dt, ctx)
 
 		local icon_style = style[icon_id]
 		local icon_shadow_style = style[icon_id .. "_shadow"]
+		local ring_style = style["debuff_duration_ring_" .. i]
 		local stack_text_style = style[stack_text_id]
 		local name_text_style = style[name_text_id]
 
@@ -1127,7 +1176,9 @@ local function layout_rows(widget, scale, dt, ctx)
 				-- Update stack text
 				local stack_str = ""
 
-				if duration then
+				if fs.debuff_stacks_enable == false then
+					stack_str = ""
+				elseif duration then
 					stack_str = duration .. "s"
 				elseif stack_buff_percentage ~= "" then
 					stack_str = stack_buff_percentage .. "%"
@@ -1251,6 +1302,33 @@ local function layout_rows(widget, scale, dt, ctx)
 
 					name_text_style.offset[1] = math.floor(name_text_style.default_offset[1] * scale)
 					name_text_style.offset[2] = math.floor(name_text_style.default_offset[2] * scale)
+
+					if ring_style then
+						local progress = debuff.duration_progress
+
+						ring_style.size[1] = icon_style.size[1]
+						ring_style.size[2] = icon_style.size[2]
+						ring_style.offset[1] = icon_style.offset[1]
+						ring_style.offset[2] = icon_style.offset[2]
+						ring_style.default_size[1] = icon_style.default_size[1]
+						ring_style.default_size[2] = icon_style.default_size[2]
+						ring_style.default_offset[1] = icon_style.default_offset[1]
+						ring_style.default_offset[2] = icon_style.default_offset[2]
+						ring_style.progress = type(progress) == "number" and math_clamp(progress, 0, 1) or 0
+
+						if fs.debuff_duration_ring_colour_mode == "custom" then
+							local ring_colour = fs.debuff_duration_ring_colour or { 255, 255, 255, 255 }
+							ring_style.color[1] = ring_colour[1] or 255
+							ring_style.color[2] = ring_colour[2] or 255
+							ring_style.color[3] = ring_colour[3] or 255
+							ring_style.color[4] = ring_colour[4] or 255
+						else
+							ring_style.color[1] = icon_style.color[1] or 255
+							ring_style.color[2] = icon_style.color[2]
+							ring_style.color[3] = icon_style.color[3]
+							ring_style.color[4] = icon_style.color[4]
+						end
+					end
 				else
 					content.dbf_built = false
 				end
@@ -1259,6 +1337,10 @@ local function layout_rows(widget, scale, dt, ctx)
 			content[icon_id] = nil
 			content[stack_text_id] = nil
 			content[name_text_id] = nil
+
+			if ring_style then
+				ring_style.progress = 0
+			end
 		end
 	end
 end
@@ -1391,6 +1473,8 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 				entry.stacks = stacks
 				entry.max_stacks = 1
 				entry.duration = nil
+				entry.duration_progress = nil
+				entry.keyword = true
 				entry.stat_buffs = nil
 				entry.conditional_stat_buffs = nil
 				entry.type = "dot"
@@ -1414,6 +1498,8 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 				entry.stacks = stacks
 				entry.max_stacks = 1
 				entry.duration = nil
+				entry.duration_progress = nil
+				entry.keyword = true
 				entry.stat_buffs = nil
 				entry.conditional_stat_buffs = nil
 				entry.type = "utility"
@@ -1424,12 +1510,38 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	end
 
 	-- Get from debuffs
+	local keyword_progress = {}
+
 	for i = 1, #debuffs do
 		local buff = debuffs[i]
 		local name = buff:template_name()
 		local template = buff:template()
 		local stat_buffs = template.stat_buffs
 		local conditional_stat_buffs = template.conditional_stat_buffs
+		local duration_progress
+
+		if fs.debuff_duration_ring then
+			duration_progress = get_buff_duration_progress and get_buff_duration_progress(buff, template)
+
+			local template_keywords = template.keywords
+
+			if duration_progress and template_keywords then
+				local buff_duration = type(buff.duration) == "function" and buff:duration() or nil
+				local remaining = buff_duration and buff_duration * duration_progress or duration_progress
+
+				for keyword_index = 1, #template_keywords do
+					local keyword = template_keywords[keyword_index]
+					local current = keyword_progress[keyword]
+
+					if not current or remaining > current.remaining then
+						keyword_progress[keyword] = {
+							progress = duration_progress,
+							remaining = remaining,
+						}
+					end
+				end
+			end
+		end
 
 		if mod.debuffs[name] and template.conditional_switch_stat_buffs then
 			conditional_stat_buffs = resolve_conditional_switch_stat_buffs(buff, template) or conditional_stat_buffs
@@ -1457,6 +1569,8 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 			entry.stacks = stacks
 			entry.max_stacks = real_max
 			entry.duration = nil
+			entry.duration_progress = duration_progress
+			entry.keyword = nil
 			entry.stat_buffs = stat_buffs
 			entry.conditional_stat_buffs = conditional_stat_buffs
 			entry.type = "dot"
@@ -1484,9 +1598,23 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 			entry.stacks = stacks
 			entry.max_stacks = real_max
 			entry.duration = nil
+			entry.duration_progress = duration_progress
+			entry.keyword = nil
 			entry.stat_buffs = stat_buffs
 			entry.conditional_stat_buffs = conditional_stat_buffs
 			entry.type = "utility"
+		end
+	end
+
+	for i = 1, active_count do
+		local entry = active[i]
+
+		if entry.keyword and entry.duration_progress == nil then
+			local keyword_entry = keyword_progress[entry.name]
+
+			if keyword_entry then
+				entry.duration_progress = keyword_entry.progress
+			end
 		end
 	end
 
@@ -1527,7 +1655,10 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 					active[active_count] = entry
 				end
 
-				local stagger_time_rounded = math.floor((enemyentry.stagger_timer - now) * 10) / 10
+				local stagger_remaining = enemyentry.stagger_timer - now
+				local stagger_time_rounded = math.floor(stagger_remaining * 10) / 10
+				local stagger_duration = enemyentry.stagger_duration
+
 				if stagger_time_rounded <= 0 then
 					stagger_time_rounded = 0.00
 				end
@@ -1536,6 +1667,13 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 				entry.name = "staggered"
 				entry.stacks = 1
 				entry.duration = stagger_time_rounded
+				entry.duration_progress = nil
+				entry.keyword = nil
+
+				if stagger_duration and stagger_duration > 0 then
+					entry.duration_progress = math_clamp(stagger_remaining / stagger_duration, 0, 1)
+				end
+
 				entry.max_stacks = 1
 				entry.stat_buffs = {}
 				entry.conditional_stat_buffs = {}

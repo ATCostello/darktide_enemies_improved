@@ -905,6 +905,65 @@ local function apply_state_body(widget, scale, alert_active)
 			style.armour_type.default_offset[1] = -fs.hb_size_width * 0.5
 		end
 	end
+
+	do
+		local alignment = fs.hb_text_alignment or "left"
+		local inside_bar = fs.hb_text_inside_bar
+		local bar_height = fs.hb_size_height
+		local bar_width = fs.hb_size_width
+		local text_scale = fs.text_scale
+		local padding_scale = fs.hb_gap_padding_scale
+
+		local function anchor_text(text_style, option, default_y, default_vertical_alignment)
+			if not text_style then
+				return
+			end
+
+			text_style.text_horizontal_alignment = alignment
+
+			local offset_x = -bar_width * 0.5
+
+			if alignment == "right" then
+				offset_x = bar_width * 0.5 - 500
+			elseif alignment == "center" then
+				offset_x = -250
+			end
+
+			text_style.default_offset[1] = offset_x
+
+			if inside_bar and option == "health" then
+				text_style.text_vertical_alignment = "center"
+				text_style.offset[2] = 0
+				text_style.default_offset[2] = 0
+				text_style.offset[3] = 7
+				text_style.default_offset[3] = 7
+			else
+				text_style.text_vertical_alignment = default_vertical_alignment
+				text_style.default_offset[2] = default_y
+				text_style.offset[3] = 1
+				text_style.default_offset[3] = 1
+			end
+		end
+
+		anchor_text(
+			style.header_text,
+			fs.hb_text_top_left_01,
+			-bar_height - 8 * text_scale * padding_scale,
+			"top"
+		)
+		anchor_text(
+			style.health_counter,
+			fs.hb_text_bottom_left_01,
+			((bar_height + 16) * text_scale) * padding_scale,
+			"bottom"
+		)
+		anchor_text(
+			style.armour_type,
+			fs.hb_text_bottom_left_02,
+			((bar_height + 34) * text_scale) * padding_scale,
+			"bottom"
+		)
+	end
 end
 
 local function apply_built_scale(widget, marker_scale)
@@ -1042,39 +1101,6 @@ template.push_damage_number = push_damage_number
 template.apply_state = function(widget, scale, dt, t, alert_active)
 	widget.content.draw_hb = true
 	apply_state_body(widget, scale, alert_active)
-
-	do
-		local content = widget.content
-		local style = widget.style
-		local alignment = fs.hb_text_alignment or "left"
-
-		local function anchor_text(text_style)
-			if not text_style then
-				return
-			end
-
-			text_style.text_horizontal_alignment = alignment
-
-			--text_style.size[1] = 500
-			--text_style.default_size[1] = 500
-
-			if alignment == "right" then
-				text_style.offset[1] = fs.hb_size_width * 0.5 - 500
-				text_style.default_offset[1] = fs.hb_size_width * 0.5 - 500
-			elseif alignment == "center" then
-				text_style.offset[1] = -250
-				text_style.default_offset[1] = -250
-			else
-				text_style.offset[1] = -fs.hb_size_width * 0.5
-				text_style.default_offset[1] = -fs.hb_size_width * 0.5
-			end
-		end
-
-		anchor_text(style.header_text)
-		anchor_text(style.health_counter)
-		anchor_text(style.armour_type)
-	end
-
 	apply_built_scale(widget, scale)
 end
 
