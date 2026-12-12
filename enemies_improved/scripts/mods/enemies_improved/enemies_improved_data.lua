@@ -1834,7 +1834,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "hb_text_inside_bar",
 			type = "checkbox",
-			default_value = false,
+			default_value = true,
 			tooltip = "hb_text_inside_bar_tooltip",
 		},
 		{
@@ -1873,7 +1873,7 @@ table.insert(mod.settings_widgets, {
 			setting_id = "hb_text_bottom_left_01",
 			type = "dropdown",
 			options = table.clone(enemy_type_options),
-			default_value = "health",
+			default_value = "nothing",
 			tooltip = "hb_text_bottom_left_01_tooltip",
 		},
 		{
@@ -1886,7 +1886,7 @@ table.insert(mod.settings_widgets, {
 			setting_id = "hb_text_bottom_left_02",
 			type = "dropdown",
 			options = table.clone(enemy_type_options),
-			default_value = "nothing",
+			default_value = "health",
 			tooltip = "hb_text_bottom_left_02_tooltip",
 		},
 		{
@@ -1985,7 +1985,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "hb_size_height",
 			type = "numeric",
-			default_value = 6,
+			default_value = 12,
 			range = {
 				4,
 				25,
@@ -2134,7 +2134,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "healthbar_type_icon_enable",
 			type = "checkbox",
-			default_value = true,
+			default_value = false,
 			tooltip = "healthbar_type_icon_enable_tooltip",
 		},
 		{
