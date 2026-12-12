@@ -2787,13 +2787,13 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "debuff_stacks_show_x_space",
 			type = "checkbox",
-			default_value = true,
+			default_value = false,
 			tooltip = "debuff_stacks_show_x_space_tooltip",
 		},
 		{
 			setting_id = "debuff_stack_on_icon",
 			type = "checkbox",
-			default_value = false,
+			default_value = true,
 			tooltip = "debuff_stack_on_icon_tooltip",
 		},
 		{
@@ -2805,7 +2805,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "debuff_stacks_font_size",
 			type = "numeric",
-			default_value = 16,
+			default_value = 20,
 			range = {
 				8,
 				48,
@@ -2887,13 +2887,13 @@ table.insert(mod.settings_widgets, {
 				{ text = "ring_colour_mode_icon", value = "icon" },
 				{ text = "ring_colour_mode_custom", value = "custom" },
 			},
-			default_value = "icon",
+			default_value = "custom",
 			tooltip = "debuff_duration_ring_colour_mode_tooltip",
 		},
 		{
 			setting_id = "debuff_duration_ring_colour_A",
 			type = "numeric",
-			default_value = 255,
+			default_value = 150,
 			range = { 0, 255 },
 			tooltip = "debuff_duration_ring_colour_tooltip",
 		},
@@ -2952,7 +2952,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "debuff_gap_icon_stack_offset",
 			type = "numeric",
-			default_value = 0.9,
+			default_value = 1.3,
 			range = {
 				-1.5,
 				1.5,
@@ -2976,7 +2976,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "debuff_x_offset",
 			type = "numeric",
-			default_value = 0.54,
+			default_value = 0.51,
 			range = {
 				0.1,
 				2,
