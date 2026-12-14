@@ -3010,7 +3010,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "debuff_duration_ring_thickness",
 			type = "numeric",
-			default_value = 0.14,
+			default_value = 1,
 			range = {
 				0.02,
 				1,
@@ -3044,7 +3044,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "debuff_duration_ring_colour_A",
 			type = "numeric",
-			default_value = 150,
+			default_value = 65,
 			range = { 0, 255 },
 			tooltip = "debuff_duration_ring_colour_tooltip",
 		},
@@ -3065,7 +3065,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "debuff_duration_ring_colour_B",
 			type = "numeric",
-			default_value = 255,
+			default_value = 220,
 			range = { 0, 255 },
 			tooltip = "debuff_duration_ring_colour_tooltip",
 		},

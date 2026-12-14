@@ -1689,7 +1689,7 @@ table.insert(localisations_to_add, {
 	},
 	special_attack_pulse_speed_tooltip = {
 		en = "Set a speed for the flashing of the special attack warnings. With a lower value being faster flashing.",
-		ru = "Установите скорость мигания предупреждений о специальных атаках. Мень��ее значение = более б������������������������строе мигание.",
+		ru = "Установите скорость мигания предупреждений о специальных атаках. Мень����ее значение = более б������������������������строе мигание.",
 		["zh-cn"] = "数值越低，闪烁速度越快。",
 	},
 	outline_specials_colour = {
@@ -2817,7 +2817,7 @@ table.insert(localisations_to_add, {
 	},
 	healthbar_colour_preset_tooltip = {
 		en = "Pick a preset to apply to all enemy healthbars. Note that the individual overrides will override this.\n\nWARNING: This WILL reset your group overrides to these colours.",
-		ru = "Выберите пресет для применения ко всем полоск��м здоровья врагов. Индивидуальные пе��ео��ре��ел��ни�� имеют п��иоритет. ВНИМАНИЕ: это сбросит ваши групповые настройки на эти цвета.",
+		ru = "Выберите пресет для применения ко всем поло��к��м здоровья врагов. Индивидуальные пе��ео��ре��ел��ни�� имеют п��иоритет. ВНИМАНИЕ: это сбросит ваши групповые настройки на эти цвета.",
 		["zh-cn"] = "选择一套配色应用到全部敌人血条，单独敌人的自定义设置优先级高于该预设。\n警告：执行后会重置所有敌人分组的自定义颜色。",
 	},
 	red = {
@@ -3030,6 +3030,11 @@ table.insert(localisations_to_add, {
 		["zh-cn"] = "增大图标或层数周围持续时间环的半径。",
 	},
 	debuff_duration_ring_colour_mode = {
+		en = "Duration Ring Colour Mode",
+		ru = "Цвет кольца длительности",
+		["zh-cn"] = "持续时间环颜色",
+	},
+	debuff_duration_ring_colour_rgb = {
 		en = "Duration Ring Colour",
 		ru = "Цвет кольца длительности",
 		["zh-cn"] = "持续时间环颜色",
@@ -4490,6 +4495,9 @@ local insert_editor_localisation = function(localisation_table)
 			en = "Icons",
 			ru = "Иконки",
 			["zh-cn"] = "图标",
+		},
+		ei_sec_duration = {
+			en = "Duration Ring",
 		},
 		ei_sec_names = {
 			en = "Names",
