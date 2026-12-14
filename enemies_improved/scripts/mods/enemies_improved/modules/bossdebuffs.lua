@@ -3,6 +3,7 @@ local mod = get_mod("enemies_improved")
 local UIWidget = require("scripts/managers/ui/ui_widget")
 local DebuffDurationRing = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/debuff_duration_ring")
 local get_buff_duration_progress = DebuffDurationRing and DebuffDurationRing.get_progress
+local LINKED_KEYWORD_TIMING = DebuffDurationRing and DebuffDurationRing.linked_keyword_timing
 local ScriptUnit_has_extension = ScriptUnit.has_extension
 local ScriptUnit_extension = ScriptUnit.extension
 local BuffSettings = require("scripts/settings/buff/buff_settings")
@@ -17,7 +18,7 @@ local next = next
 local Managers = Managers
 
 local MAX_ROWS = 10
-local BOSS_DEBUFF_X_START = 50
+local BOSS_DEBUFF_X_START = 0
 local NAME_FADE_IN = 0.15
 local NAME_VISIBLE = 4.0
 local NAME_FADE_OUT = 1
@@ -176,12 +177,13 @@ local function create_boss_debuff_widget_definition(group_index, x_offset, y_off
 	local passes = {}
 	local content = {}
 	local style = {}
-	local base_y = 35 + y_offset
+	local base_y = y_offset
 	local boss_icon_scale = fs.boss_debuff_icon_size or 1
 	local ts = fs.text_scale or 1
 	local boss_font_size = fs.boss_debuff_stack_font_size or 14
 	local icon_sz = 27 * boss_icon_scale * ts
-	local row_height = fs.debuff_stacks_enable == false and icon_sz or math.max(icon_sz, boss_font_size * ts)
+	local stacks_hidden = fs.debuff_stacks_enable == false and fs.debuff_stacks_percentage_enable == false
+	local row_height = stacks_hidden and icon_sz or math.max(icon_sz, boss_font_size * ts)
 	local row_step = row_height + 4 * ts
 	local x_shift = x_offset
 
@@ -203,7 +205,7 @@ local function create_boss_debuff_widget_definition(group_index, x_offset, y_off
 			style_id = icon_id .. "_shadow",
 			value_id = icon_id,
 			visibility_function = function(content, style)
-				return content[icon_id] ~= nil
+				return content[icon_id] ~= nil and fs.debuff_icons
 			end,
 		}
 		style[icon_id .. "_shadow"] = {
@@ -245,7 +247,7 @@ local function create_boss_debuff_widget_definition(group_index, x_offset, y_off
 			style_id = icon_id,
 			value_id = icon_id,
 			visibility_function = function(content, style)
-				return content[icon_id] ~= nil
+				return content[icon_id] ~= nil and fs.debuff_icons
 			end,
 		}
 		style[icon_id] = {
@@ -329,10 +331,17 @@ end
 
 local function scan_boss_debuffs(unit, widget)
 	local fs = mod.frame_settings
-	local content = widget.content
 	local buff_extension = ScriptUnit_has_extension(unit, "buff_system")
 
 	if not buff_extension then
+		local active = widget._active or {}
+
+		for i = 1, #active do
+			active[i] = nil
+		end
+
+		widget._active = active
+		widget._active_count = 0
 		return false
 	end
 
@@ -370,7 +379,7 @@ local function scan_boss_debuffs(unit, widget)
 					entry.conditional_stat_buffs = nil
 					entry.type = "dot"
 					active[active_count] = entry
-				elseif debuff_type == "utility" and fs.debuff_utility_enable ~= false then
+				elseif debuff_type == "utility" and fs.debuff_keyword_enable then
 					active_count = active_count + 1
 					local entry = pool[#pool]
 					if entry then
@@ -404,21 +413,50 @@ local function scan_boss_debuffs(unit, widget)
 			if fs.debuff_duration_ring then
 				duration_progress = get_buff_duration_progress and get_buff_duration_progress(buff, template)
 
-				local template_keywords = template.keywords
-
-				if duration_progress and template_keywords then
+				if duration_progress then
 					local buff_duration = type(buff.duration) == "function" and buff:duration() or nil
 					local remaining = buff_duration and buff_duration * duration_progress or duration_progress
+					local direct = keyword_progress[name]
 
-					for keyword_index = 1, #template_keywords do
-						local keyword = template_keywords[keyword_index]
-						local current = keyword_progress[keyword]
+					if not direct or remaining > direct.remaining then
+						keyword_progress[name] = {
+							progress = duration_progress,
+							remaining = remaining,
+						}
+					end
 
-						if not current or remaining > current.remaining then
-							keyword_progress[keyword] = {
-								progress = duration_progress,
-								remaining = remaining,
-							}
+					local template_keywords = template.keywords
+
+					if template_keywords then
+						for keyword_index = 1, #template_keywords do
+							local keyword = template_keywords[keyword_index]
+							local current = keyword_progress[keyword]
+
+							if not current or remaining > current.remaining then
+								keyword_progress[keyword] = {
+									progress = duration_progress,
+									remaining = remaining,
+								}
+							end
+						end
+					end
+
+					local conditional_keywords = template.conditional_keywords
+
+					if conditional_keywords and keywords then
+						for keyword_index = 1, #conditional_keywords do
+							local keyword = conditional_keywords[keyword_index]
+
+							if keywords[keyword] then
+								local current = keyword_progress[keyword]
+
+								if not current or remaining > current.remaining then
+									keyword_progress[keyword] = {
+										progress = duration_progress,
+										remaining = remaining,
+									}
+								end
+							end
 						end
 					end
 				end
@@ -455,7 +493,7 @@ local function scan_boss_debuffs(unit, widget)
 					entry.stat_buffs = template.stat_buffs
 					entry.conditional_stat_buffs = conditional_stat_buffs
 					entry.type = "dot"
-				elseif debuff_type == "utility" and fs.debuff_keyword_enable then
+				elseif debuff_type == "utility" and fs.debuff_utility_enable ~= false then
 					local stacks = buff.stack_count and buff:stack_count() or buff.stacks and buff:stacks() or 1
 					active_count = active_count + 1
 					local entry = active[active_count]
@@ -487,6 +525,35 @@ local function scan_boss_debuffs(unit, widget)
 					entry.stat_buffs = template.stat_buffs
 					entry.conditional_stat_buffs = conditional_stat_buffs
 					entry.type = "utility"
+				elseif debuff_type == "buff" and fs.debuff_buffs_enable ~= false then
+					local stacks = buff.stack_count and buff:stack_count() or buff.stacks and buff:stacks() or 1
+					active_count = active_count + 1
+					local entry = active[active_count]
+					if not entry then
+						entry = pool[#pool]
+						if entry then
+							pool[#pool] = nil
+						else
+							entry = {}
+						end
+						active[active_count] = entry
+					end
+					local conditional_stat_buffs = template.conditional_stat_buffs
+
+					if template.conditional_switch_stat_buffs then
+						conditional_stat_buffs = resolve_conditional_switch_stat_buffs(buff, template)
+							or conditional_stat_buffs
+					end
+
+					entry.name = name
+					entry.stacks = stacks
+					entry.max_stacks = template.max_stacks
+					entry.duration = nil
+					entry.duration_progress = duration_progress
+					entry.keyword = nil
+					entry.stat_buffs = template.stat_buffs
+					entry.conditional_stat_buffs = conditional_stat_buffs
+					entry.type = "buff"
 				end
 			end
 		end
@@ -495,11 +562,14 @@ local function scan_boss_debuffs(unit, widget)
 	for i = 1, active_count do
 		local entry = active[i]
 
-		if entry.keyword and entry.duration_progress == nil then
-			local keyword_entry = keyword_progress[entry.name]
+		if entry.duration_progress == nil and fs.debuff_duration_ring then
+			local keyword_name = entry.keyword and entry.name or (LINKED_KEYWORD_TIMING and LINKED_KEYWORD_TIMING[entry.name])
+			local keyword_entry = keyword_name and keyword_progress[keyword_name]
 
 			if keyword_entry then
 				entry.duration_progress = keyword_entry.progress
+			elseif entry.keyword or entry.type ~= "buff" then
+				entry.duration_progress = 1
 			end
 		end
 	end
@@ -540,7 +610,7 @@ local function scan_boss_debuffs(unit, widget)
 
 			if debuff_type == "dot" then
 				existing = grouped_dot_map[icon]
-			elseif debuff_type == "utility" then
+			elseif debuff_type == "utility" or debuff_type == "buff" then
 				existing = grouped_utility_map[icon]
 			end
 
@@ -590,7 +660,7 @@ local function scan_boss_debuffs(unit, widget)
 				combined[combined_count] = new_entry
 				if debuff_type == "dot" then
 					grouped_dot_map[icon] = new_entry
-				elseif debuff_type == "utility" then
+				elseif debuff_type == "utility" or debuff_type == "buff" then
 					grouped_utility_map[icon] = new_entry
 				end
 			end
@@ -632,7 +702,8 @@ local function update_debuff_display(dt, t, widget)
 	local boss_stack_font_size = fs.boss_debuff_stack_font_size or 14
 	local x_shift = widget._x_shift or 0
 	local y_shift = widget._y_shift or 0
-	local has_toughness_bar = widget._has_toughness or false
+	local ts = fs.text_scale or 1
+	local split_gap = 34 * ts
 
 	for index = 1, active_count do
 		local debuff = active[index]
@@ -646,9 +717,9 @@ local function update_debuff_display(dt, t, widget)
 
 		if fs.split_debuff_types then
 			if debuff.type == "dot" then
-				y_base = -35
-			elseif debuff.type == "utility" then
-				y_base = 25
+				y_base = -split_gap
+			elseif debuff.type == "utility" or debuff.type == "buff" then
+				y_base = split_gap
 			end
 		end
 
@@ -724,11 +795,12 @@ local function update_debuff_display(dt, t, widget)
 	local util_index = 0
 	local is_horizontal = true
 	local boss_icon_scale = fs.boss_debuff_icon_size or 1
-	local ts = fs.text_scale or 1
 	local boss_font_size = fs.boss_debuff_stack_font_size or 14
 	local base_icon = 27 * boss_icon_scale * ts
-	local row_step = math.max(base_icon, boss_font_size * ts) + 4 * ts
-	local col_step = (base_icon + boss_font_size * ts * 3 + 5 * ts) * (fs.debuff_gap_padding_scale or 1)
+	local stacks_hidden = fs.debuff_stacks_enable == false and fs.debuff_stacks_percentage_enable == false
+	local row_step = (stacks_hidden and base_icon or math.max(base_icon, boss_font_size * ts)) + 4 * ts
+	local col_step = (stacks_hidden and (base_icon + 5 * ts) or (base_icon + boss_font_size * ts * 3 + 5 * ts))
+		* (fs.debuff_gap_padding_scale or 1)
 	local stack_offset_x = base_icon + 5 * ts
 	local name_offset_x = base_icon + 8 * ts
 
@@ -772,7 +844,7 @@ local function update_debuff_display(dt, t, widget)
 				if debuff.type == "dot" then
 					dot_index = dot_index + 1
 					row_i = dot_index
-				elseif debuff.type == "utility" then
+				elseif debuff.type == "utility" or debuff.type == "buff" then
 					util_index = util_index + 1
 					row_i = util_index
 				end
@@ -789,21 +861,14 @@ local function update_debuff_display(dt, t, widget)
 			local conditional_stat_buffs = debuff.conditional_stat_buffs
 
 			local col_offset = (row_i - 1) * col_step
-			local row_offset_y
-			local base_row_offset_y_amount = 35
-
-			if has_toughness_bar then
-				base_row_offset_y_amount = 45
-			end
+			local row_offset_y = 0
 
 			if fs.split_debuff_types then
 				if debuff.type == "dot" then
-					row_offset_y = -35
-				else
-					row_offset_y = base_row_offset_y_amount
+					row_offset_y = -split_gap
+				elseif debuff.type == "utility" or debuff.type == "buff" then
+					row_offset_y = split_gap
 				end
-			else
-				row_offset_y = base_row_offset_y_amount
 			end
 
 			if is_horizontal then
@@ -830,13 +895,13 @@ local function update_debuff_display(dt, t, widget)
 
 				content[name_text_id] = ""
 			else
-				row_offset_y = 25 + ((row_i - 1) * row_step)
+				row_offset_y = (row_i - 1) * row_step
 
 				if fs.split_debuff_types then
 					if debuff.type == "dot" then
-						row_offset_y = -35 + ((row_i - 1) * row_step)
-					elseif debuff.type == "utility" then
-						row_offset_y = 25 + ((row_i - 1) * row_step)
+						row_offset_y = -split_gap - ((row_i - 1) * row_step)
+					elseif debuff.type == "utility" or debuff.type == "buff" then
+						row_offset_y = split_gap + ((row_i - 1) * row_step)
 					end
 				end
 
@@ -870,10 +935,33 @@ local function update_debuff_display(dt, t, widget)
 			end
 
 			if ring_style then
-				local ring_gap = (ring_style.default_size[1] - icon_style.default_size[1]) * 0.5
+				local ring_size_multiplier = fs.debuff_duration_ring_size or 1
 
-				ring_style.offset[1] = icon_style.default_offset[1] - ring_gap
-				ring_style.offset[2] = icon_style.default_offset[2]
+				ring_style.thickness_ratio = fs.debuff_duration_ring_thickness or 0.14
+
+				if fs.debuff_icons then
+					local ring_gap = (ring_style.default_size[1] - icon_style.default_size[1]) * 0.5
+
+					ring_style.offset[1] = icon_style.default_offset[1] - ring_gap
+					ring_style.offset[2] = icon_style.default_offset[2]
+					ring_style.default_offset[1] = icon_style.default_offset[1] - ring_gap
+					ring_style.default_offset[2] = icon_style.default_offset[2]
+					ring_style.ring_scale = ring_size_multiplier
+				else
+					local font_size = stack_text_style.default_font_size or boss_font_size * ts
+					local ring_size = math_max(font_size * 1.5, 16)
+					local text_size_y = stack_text_style.default_size[2] or 20
+
+					ring_style.size[1] = ring_size
+					ring_style.size[2] = ring_size
+					ring_style.default_size[1] = ring_size
+					ring_style.default_size[2] = ring_size
+					ring_style.offset[1] = stack_text_style.default_offset[1]
+					ring_style.offset[2] = stack_text_style.default_offset[2] + text_size_y * 0.5 - ring_size * 0.5
+					ring_style.default_offset[1] = ring_style.offset[1]
+					ring_style.default_offset[2] = ring_style.offset[2]
+					ring_style.ring_scale = ring_size_multiplier
+				end
 			end
 
 			local at_max_stacks = false
@@ -920,13 +1008,11 @@ local function update_debuff_display(dt, t, widget)
 				end
 
 				local stack_str = ""
-				if fs.debuff_stacks_enable == false then
-					stack_str = ""
-				elseif duration then
+				if fs.debuff_stacks_enable and duration then
 					stack_str = duration .. "s"
-				elseif stack_buff_percentage ~= "" then
+				elseif fs.debuff_stacks_percentage_enable ~= false and stack_buff_percentage ~= "" then
 					stack_str = stack_buff_percentage .. "%"
-				else
+				elseif fs.debuff_stacks_enable then
 					if fs.debuff_stacks_show_x then
 						if fs.debuff_stacks_show_x_space then
 							stack_str = "x " .. stacks
@@ -1026,105 +1112,104 @@ local function update_debuff_display(dt, t, widget)
 	end
 end
 
-local get_x_offset = function(widget)
-	local x_offset = 0
-
-	if not widget then
-		return 0
-	end
-
-	local health_widget = widget.health
-
-	if not health_widget then
-		return x_offset
-	else
-		if health_widget.offset and health_widget.style and health_widget.style.bar then
-			x_offset = health_widget.offset[1] + health_widget.style.bar.offset[1]
-		end
-	end
-
-	return x_offset
-end
-
-local row_offsets = {}
-
 local has_toughness_bar = function(widget)
 	if not widget then
 		return false
 	end
 
 	local toughness_widget = widget.toughness
-	local has_toughness = false
 
-	if toughness_widget and toughness_widget.visible then
-		has_toughness = true
-	end
-
-	return has_toughness
+	return toughness_widget and toughness_widget.visible or false
 end
 
-local get_y_offset = function(widget)
+local get_bar_offsets = function(widget)
+	local x_offset = 0
 	local y_offset = 0
 
 	if not widget then
-		return 0
+		return x_offset, y_offset
 	end
 
 	local health_widget = widget.health
-	local toughness_widget = widget.toughness
-	local has_toughness = has_toughness_bar(widget)
-	local toughness_bar_height = 6
 
 	if not health_widget then
-		return y_offset
-	else
-		local base_amount = 40
-		if has_toughness then
-			if
-				toughness_widget
-				and toughness_widget.style
-				and toughness_widget.style.bar
-				and toughness_widget.style.bar.size
-			then
-				toughness_bar_height = toughness_widget.style.bar.size[2]
-			end
-			base_amount = base_amount + toughness_bar_height
-		end
-
-		local increase_amount = base_amount
-
-		if row_offsets then
-			for i = 1, #row_offsets do
-				if health_widget.offset[2] == row_offsets[i] then
-					increase_amount = (i - 1) * base_amount
-				end
-			end
-		end
-
-		for widget_name, w in pairs(widget) do
-			for style_name, style in pairs(w.style) do
-				if not style.default_offset then
-					style.default_offset = {
-						style.offset[1],
-						style.offset[2],
-					}
-				end
-				style.offset[2] = style.default_offset[2] + increase_amount
-			end
-		end
-
-		if has_toughness then
-			y_offset = health_widget.offset[2] + increase_amount - (toughness_bar_height * 2)
-		else
-			y_offset = health_widget.offset[2] + increase_amount
-		end
-
-		--if y_offset == 0 then
-		--	y_offset = health_widget.style.bar.offset[2]
-		--end
+		return x_offset, y_offset
 	end
 
-	return y_offset
+	if health_widget.offset then
+		x_offset = health_widget.offset[1] or 0
+		y_offset = health_widget.offset[2] or 0
+	end
+
+	local bar_style = health_widget.style and health_widget.style.bar
+
+	if bar_style and bar_style.offset then
+		x_offset = x_offset + (bar_style.offset[1] or 0)
+		y_offset = y_offset + (bar_style.offset[2] or 0)
+	end
+
+	return x_offset, y_offset
+end
+
+local function ensure_boss_debuff_widget(self, widget_group, group_index)
+	if not self or not widget_group then
+		return nil
+	end
+
+	local widget = widget_group.boss_debuff
+
+	if widget then
+		return widget
+	end
+
+	local x_offset, y_offset = get_bar_offsets(widget_group)
+	local definition = create_boss_debuff_widget_definition(group_index, x_offset, y_offset)
+	local health_widget = widget_group.health
+
+	if health_widget and health_widget.scenegraph_id then
+		definition.scenegraph_id = health_widget.scenegraph_id
+	end
+
+	widget = self:_create_widget("boss_debuffs_" .. group_index, definition)
+	widget._active = {}
+	widget._active_count = 0
+	widget._state = {}
+	widget._combined = {}
+	widget._grouped_dot = {}
+	widget._grouped_util = {}
+	widget._x_shift = x_offset
+	widget._y_shift = y_offset
+	widget._has_toughness = has_toughness_bar(widget_group)
+	widget_group.boss_debuff = widget
+
+	return widget
+end
+
+local function clear_boss_debuff_widget(widget)
+	if not widget then
+		return
+	end
+
+	local content = widget.content
+	local style = widget.style
+
+	for i = 1, MAX_ROWS do
+		content["debuff_icon_" .. i] = nil
+		content["stack_counter_" .. i] = nil
+		content["debuff_name_" .. i] = nil
+
+		local ring_style = style and style["debuff_duration_ring_" .. i]
+		if ring_style then
+			ring_style.progress = 0
+		end
+	end
+
+	widget._active = {}
+	widget._active_count = 0
+	widget._state = {}
+	widget._combined = {}
+	widget._grouped_dot = {}
+	widget._grouped_util = {}
 end
 
 -- Hooks
@@ -1134,32 +1219,10 @@ mod:hook_safe("HudElementBossHealth", "init", function(self, parent, draw_layer,
 		return
 	end
 
-	-- calculate number of rows via offset
-	for i = 1, #groups do
-		if groups[i] and groups[i].health.offset then
-			if not table.contains(row_offsets, groups[i].health.offset[2]) then
-				table.insert(row_offsets, groups[i].health.offset[2])
-			end
-		end
-	end
-	table.sort(row_offsets)
-
 	-- apply offsets and debuffs
 	for i = 1, #groups do
 		if groups[i] then
-			local x_offset = get_x_offset(groups[i])
-			local y_offset = get_y_offset(groups[i])
-			local def = create_boss_debuff_widget_definition(i, x_offset, y_offset)
-			groups[i].boss_debuff = self:_create_widget("boss_debuffs_" .. i, def)
-			groups[i].boss_debuff._active = {}
-			groups[i].boss_debuff._active_count = 0
-			groups[i].boss_debuff._state = {}
-			groups[i].boss_debuff._combined = {}
-			groups[i].boss_debuff._grouped_dot = {}
-			groups[i].boss_debuff._grouped_util = {}
-			groups[i].boss_debuff._x_shift = x_offset
-			groups[i].boss_debuff._y_shift = y_offset
-			groups[i].boss_debuff._has_toughness = has_toughness_bar(groups[i])
+			ensure_boss_debuff_widget(self, groups[i], i)
 		end
 	end
 end)
@@ -1171,18 +1234,16 @@ mod:hook_safe("HudElementBossHealth", "update", function(self, dt, t, ui_rendere
 		self:_set_active(false)
 	end
 
-	if not fs.debuff_boss_healthbar_enable or not fs.debuff_enable or not self._is_active then
-		return
-	end
-
 	local widget_groups = self._widget_groups
-	local active_targets_array = self._active_targets_array
-	if not widget_groups or not active_targets_array then
+	if not widget_groups then
 		return
 	end
 
+	local enabled = fs.debuff_boss_healthbar_enable and fs.debuff_enable and self._is_active
+	local active_targets_array = self._active_targets_array or {}
 	local num_active_targets = #active_targets_array
-	local num_health_bars_to_update = math.min(num_active_targets, self._max_health_bars or 2)
+	local num_health_bars_to_update = enabled and math.min(num_active_targets, self._max_health_bars or 2) or 0
+	local occupied = {}
 
 	for i = 1, num_health_bars_to_update do
 		local widget_group_index = num_active_targets > 1 and i + 1 or i
@@ -1190,11 +1251,17 @@ mod:hook_safe("HudElementBossHealth", "update", function(self, dt, t, ui_rendere
 		local target = active_targets_array[i]
 		local unit = target and target.unit
 
-		if unit and ALIVE[unit] then
-			local debuff_widget = widget_group and widget_group.boss_debuff
+		if unit and Unit.alive(unit) then
+			if not widget_group and self._get_or_create_widget_group then
+				widget_group = self:_get_or_create_widget_group(widget_group_index)
+			end
+
+			local debuff_widget = ensure_boss_debuff_widget(self, widget_group, widget_group_index)
+
 			if debuff_widget then
-				local x_offset = get_x_offset(widget_group)
-				local y_offset = get_y_offset(widget_group)
+				occupied[widget_group_index] = true
+
+				local x_offset, y_offset = get_bar_offsets(widget_group)
 
 				debuff_widget._x_shift = x_offset
 				debuff_widget._y_shift = y_offset
@@ -1203,6 +1270,12 @@ mod:hook_safe("HudElementBossHealth", "update", function(self, dt, t, ui_rendere
 				scan_boss_debuffs(unit, debuff_widget)
 				update_debuff_display(dt, t, debuff_widget)
 			end
+		end
+	end
+
+	for i = 1, #widget_groups do
+		if not occupied[i] and widget_groups[i] then
+			clear_boss_debuff_widget(widget_groups[i].boss_debuff)
 		end
 	end
 end)
@@ -1223,18 +1296,8 @@ mod:hook_safe("HudElementBossHealth", "event_boss_encounter_end", function(self,
 	end
 
 	for i = 1, #widget_groups do
-		if not occupied[i] then
-			local widget = widget_groups[i] and widget_groups[i].boss_debuff
-			if widget then
-				for j = 1, MAX_ROWS do
-					widget.content["debuff_icon_" .. j] = nil
-					widget.content["stack_counter_" .. j] = nil
-					widget.content["debuff_name_" .. j] = nil
-				end
-				widget._active = {}
-				widget._active_count = 0
-				widget._state = {}
-			end
+		if not occupied[i] and widget_groups[i] then
+			clear_boss_debuff_widget(widget_groups[i].boss_debuff)
 		end
 	end
 end)

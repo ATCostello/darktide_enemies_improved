@@ -14,6 +14,10 @@ local math_clamp = math.clamp
 local START_ANGLE = -math_pi * 0.5
 local FULL_TURN = math_pi * 2
 local stack_states = setmetatable({}, { __mode = "k" })
+local linked_keyword_timing = {
+	toxin_damage_debuff = "toxin",
+	toxin_damage_debuff_monster = "toxin",
+}
 
 local function scale_point(x, y, scale)
 	local pos_x = x > 0 and math_max(x * scale, 1) or x * scale
@@ -176,16 +180,18 @@ local function draw(pass, ui_renderer, ui_style, ui_content, position, size)
 	local center_x = position[1] + size[1] * 0.5
 	local center_y = position[2] + size[2] * 0.5
 	local radius = math_min(size[1], size[2]) * 0.5 * (ui_style.ring_scale or 1)
-	local thickness = math_max(radius * (ui_style.thickness_ratio or 0.14), 1)
-	local inner_radius = math_max(radius - thickness, 0)
+	local thickness_ratio = math_clamp(ui_style.thickness_ratio or 0.14, 0, 1)
+	local inner_radius = math_max(radius * (1 - thickness_ratio), 0)
 
-	if radius <= 0 or inner_radius <= 0 then
+	if radius <= 0 then
 		return
 	end
 
 	local sweep = FULL_TURN * progress
 	local segments = math_max(1, math_ceil((ui_style.segments or 28) * progress))
 	local step = sweep / segments
+	local is_pie = inner_radius <= 0.001
+	local center = scale_point(center_x, center_y, scale)
 
 	for i = 0, segments - 1 do
 		local angle_0 = START_ANGLE + step * i
@@ -198,27 +204,39 @@ local function draw(pass, ui_renderer, ui_style, ui_content, position, size)
 		local outer_y_0 = center_y + sin_0 * radius
 		local outer_x_1 = center_x + cos_1 * radius
 		local outer_y_1 = center_y + sin_1 * radius
-		local inner_x_0 = center_x + cos_0 * inner_radius
-		local inner_y_0 = center_y + sin_0 * inner_radius
-		local inner_x_1 = center_x + cos_1 * inner_radius
-		local inner_y_1 = center_y + sin_1 * inner_radius
 
-		gui_triangle(
-			gui,
-			scale_point(inner_x_0, inner_y_0, scale),
-			scale_point(outer_x_0, outer_y_0, scale),
-			scale_point(outer_x_1, outer_y_1, scale),
-			layer,
-			color
-		)
-		gui_triangle(
-			gui,
-			scale_point(inner_x_0, inner_y_0, scale),
-			scale_point(outer_x_1, outer_y_1, scale),
-			scale_point(inner_x_1, inner_y_1, scale),
-			layer,
-			color
-		)
+		if is_pie then
+			gui_triangle(
+				gui,
+				center,
+				scale_point(outer_x_0, outer_y_0, scale),
+				scale_point(outer_x_1, outer_y_1, scale),
+				layer,
+				color
+			)
+		else
+			local inner_x_0 = center_x + cos_0 * inner_radius
+			local inner_y_0 = center_y + sin_0 * inner_radius
+			local inner_x_1 = center_x + cos_1 * inner_radius
+			local inner_y_1 = center_y + sin_1 * inner_radius
+
+			gui_triangle(
+				gui,
+				scale_point(inner_x_0, inner_y_0, scale),
+				scale_point(outer_x_0, outer_y_0, scale),
+				scale_point(outer_x_1, outer_y_1, scale),
+				layer,
+				color
+			)
+			gui_triangle(
+				gui,
+				scale_point(inner_x_0, inner_y_0, scale),
+				scale_point(outer_x_1, outer_y_1, scale),
+				scale_point(inner_x_1, inner_y_1, scale),
+				layer,
+				color
+			)
+		end
 	end
 end
 
@@ -242,4 +260,5 @@ end
 
 return {
 	get_progress = get_progress,
+	linked_keyword_timing = linked_keyword_timing,
 }

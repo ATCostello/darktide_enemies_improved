@@ -384,6 +384,42 @@ table.insert(localisations_to_add, {
 		["zh-cn"] = "嘲讽",
 	},
 
+	-- Enemy Buffs Localisation
+	empowered_poxwalker = { en = "Empowered (Pox Gas)" },
+	empowered_by_pox_gas = { en = "Empowered by Pox Gas" },
+	empowered_poxwalker_with_duration = { en = "Empowered (Pox Gas)" },
+	empowered_twin = { en = "Empowered (Twin)" },
+
+	mutator_stimmed_minion_blue = { en = "Stimmed (Blue)" },
+	mutator_stimmed_minion_green = { en = "Stimmed (Green)" },
+	mutator_stimmed_minion_red = { en = "Stimmed (Red)" },
+	mutator_stimmed_minion_yellow = { en = "Stimmed (Yellow)" },
+	mutator_stimmed_minion_purple = { en = "Stimmed (Purple)" },
+	mutator_minion_nurgle_blessing_tougher = { en = "Nurgle Blessing" },
+	mutator_rotten_armor = { en = "Rotten Armor" },
+
+	ogryn_mutator_stimmed_minion_blue = { en = "Stimmed Ogryn (Blue)" },
+	ogryn_mutator_stimmed_minion_green = { en = "Stimmed Ogryn (Green)" },
+	ogryn_mutator_stimmed_minion_red = { en = "Stimmed Ogryn (Red)" },
+	ogryn_mutator_stimmed_minion_yellow = { en = "Stimmed Ogryn (Yellow)" },
+
+	grudge_mark_captain_stimmed = { en = "Captain Stimmed" },
+	grudge_mark_separation_anxiety_enraged = { en = "Enraged (Separation Anxiety)" },
+	grudge_mark_houndmaster_pack_alpha_enraged = { en = "Enraged (Pack Alpha)" },
+
+	havoc_bolstering = { en = "Bolstered" },
+	havoc_corrupted_enemies = { en = "Corrupted" },
+	havoc_toughened_skin = { en = "Toughened Skin" },
+	havoc_enraged_enemies = { en = "Enraged" },
+	havoc_encroaching_garden = { en = "Encroaching Garden" },
+	havoc_nurgle_elite_moral_improve = { en = "Nurgle Parasite Aura" },
+
+	blessed_by_the_garden = { en = "Blessed by the Garden" },
+	blessed_by_the_garden_immunity = { en = "Garden Immunity" },
+	blessed_by_nurgle_parasite = { en = "Nurgle Parasite" },
+
+	expedition_nurgle_flies = { en = "Nurgle Flies" },
+
 	-- Debuffs Localisation
 	bleed = {
 		en = "Bleed",
@@ -747,6 +783,9 @@ table.insert(localisations_to_add, {
 		en = "+ Damage (Overload)",
 		ru = "+ Урон (Перегрузка)",
 		["zh-cn"] = "+增伤（过载）",
+	},
+	concealed = {
+		en = "Concealed",
 	},
 })
 
@@ -1650,7 +1689,7 @@ table.insert(localisations_to_add, {
 	},
 	special_attack_pulse_speed_tooltip = {
 		en = "Set a speed for the flashing of the special attack warnings. With a lower value being faster flashing.",
-		ru = "Установите скорость мигания предупреждений о специальных атаках. Меньшее значение = более быстрое мигание.",
+		ru = "Установите скорость мигания предупреждений о специальных атаках. Мень��ее значение = более б������������������������строе мигание.",
 		["zh-cn"] = "数值越低，闪烁速度越快。",
 	},
 	outline_specials_colour = {
@@ -2778,7 +2817,7 @@ table.insert(localisations_to_add, {
 	},
 	healthbar_colour_preset_tooltip = {
 		en = "Pick a preset to apply to all enemy healthbars. Note that the individual overrides will override this.\n\nWARNING: This WILL reset your group overrides to these colours.",
-		ru = "Выберите пресет для применения ко всем полоскам здоровья врагов. Индивидуальные переопределения имеют приоритет. ВНИМАНИЕ: это сбросит ваши групповые настройки на эти цвета.",
+		ru = "Выберите пресет для применения ко всем полоск��м здоровья врагов. Индивидуальные пе��ео��ре��ел��ни�� имеют п��иоритет. ВНИМАНИЕ: это сбросит ваши групповые настройки на эти цвета.",
 		["zh-cn"] = "选择一套配色应用到全部敌人血条，单独敌人的自定义设置优先级高于该预设。\n警告：执行后会重置所有敌人分组的自定义颜色。",
 	},
 	red = {
@@ -2829,6 +2868,16 @@ table.insert(localisations_to_add, {
 		en = "Utility debuffs are displayed downwards and include things like rending, damage increases, weakening.",
 		ru = "Полезные ослабления отображаются вниз и включают пробивание, увеличение урона, ослабление.",
 		["zh-cn"] = "脆弱、增伤、虚弱等功能效果向下显示。",
+	},
+	debuff_buffs_enable = {
+		en = "Enable enemy buffs",
+		ru = "Включить положительные эффекты врагов",
+		["zh-cn"] = "显示敌人增益",
+	},
+	debuff_buffs_enable_tooltip = {
+		en = "Shows active positive enemy buffs, such as empowered, stimmed, bolstered, corrupted and enraged effects.",
+		ru = "Показывает активные положительные эффекты врагов, такие как усиление, стимуляция, поддержка, порча и ярость.",
+		["zh-cn"] = "显示敌人身上的正面增益，例如强化、兴奋剂、鼓舞、腐化和狂暴效果。",
 	},
 	debuff_keyword_enable = {
 		en = "Enable keyword state debuffs",
@@ -2956,9 +3005,29 @@ table.insert(localisations_to_add, {
 		["zh-cn"] = "显示减益持续时间环",
 	},
 	debuff_duration_ring_tooltip = {
-		en = "Draw a ring around each debuff icon that empties anti-clockwise as the debuff runs out. Only timed debuffs show a ring.",
-		ru = "Рисует кольцо вокруг каждой иконки ослабления, которое опустошается против часовой стрелки по мере окончания эффекта. Кольцо отображается только для временных ослаблений.",
-		["zh-cn"] = "在每个减益图标周围绘制一个圆环，随时间逆时针减少。只有限时减益才显示圆环。",
+		en = "Draw a ring that empties anti-clockwise as the debuff runs out. Debuffs with a known timer count down; persistent debuffs keep a full ring. When debuff icons are disabled, the ring is drawn around the stack number instead.",
+		ru = "Рисует кольцо, которое опустошается против часовой стрелки по мере окончания эффекта. Ослабления с известным таймером отсчитываются; постоянные ослабления сохраняют полное кольцо. Если иконки ослаблений отключены, кольцо рисуется вокруг числа слоёв.",
+		["zh-cn"] = "绘制一个随时间逆时针减少的圆环。有已知计时的减益会倒计时；持续减益保持完整圆环。关闭减益图标时，圆环会绘制在层数周围。",
+	},
+	debuff_duration_ring_thickness = {
+		en = "Duration Ring Thickness",
+		ru = "Толщина кольца длительности",
+		["zh-cn"] = "持续时间环厚度",
+	},
+	debuff_duration_ring_thickness_tooltip = {
+		en = "Controls the thickness of the duration ring. The outer edge stays in place while the inner edge grows; at 1.00 it becomes a full pie.",
+		ru = "Управляет толщиной кольца длительности. Внешний край остаётся на месте, а внутренний растёт; при 1.00 кольцо становится полным сектором.",
+		["zh-cn"] = "控制持续时间环的厚度。外缘保持不动，内缘向内扩展；设为 1.00 时变为完整的扇形。",
+	},
+	debuff_duration_ring_size = {
+		en = "Duration Ring Size",
+		ru = "Размер кольца длительности",
+		["zh-cn"] = "持续时间环大小",
+	},
+	debuff_duration_ring_size_tooltip = {
+		en = "Increases the radius of the duration ring around the icon or stack number.",
+		ru = "Увеличивает радиус кольца длительности вокруг иконки или числа слоёв.",
+		["zh-cn"] = "增大图标或层数周围持续时间环的半径。",
 	},
 	debuff_duration_ring_colour_mode = {
 		en = "Duration Ring Colour",
@@ -2967,7 +3036,7 @@ table.insert(localisations_to_add, {
 	},
 	debuff_duration_ring_colour_mode_tooltip = {
 		en = "Choose whether the duration ring follows the debuff icon colour or uses your own custom colour.",
-		ru = "Выберите, будет ли кольцо длительности следовать цвету иконки ослабления или использовать ваш собственный цвет.",
+		ru = "Выберите, будет ли кольцо ��лит��льности следовать цвету иконки ослабления или использовать ваш собственный цвет.",
 		["zh-cn"] = "选择持续时间环跟随减益图标颜色，或使用自定义颜色。",
 	},
 	ring_colour_mode_icon = {
@@ -3142,14 +3211,24 @@ table.insert(localisations_to_add, {
 		["zh-cn"] = "层数显示X",
 	},
 	debuff_stacks_enable = {
-		en = "Show debuff stacks?",
-		ru = "Показывать количество ослаблений?",
+		en = "Show debuff stack count?",
+		ru = "Показывать количество слоёв ослабления?",
 		["zh-cn"] = "显示减益层数？",
 	},
 	debuff_stacks_enable_tooltip = {
-		en = "Toggle the debuff stack/percentage display. Disabling this hides all stack and percentage text, but the duration ring keeps showing.",
-		ru = "Переключает отображение количества/процентов ослаблений. При отключении скрывается весь текст количества и процентов, но кольцо длительности продолжает отображаться.",
-		["zh-cn"] = "开关减益层数/百分比显示。关闭后会隐藏所有层数和百分比文字，但持续时间环仍然显示。",
+		en = "Toggle the debuff stack count display (for example 'x 4'). Disabling this hides stack count text, but the duration ring keeps showing.",
+		ru = "Переключает отображение количества слоёв ослабления (например, «x 4»). При отключении текст количества скрывается, но кольцо длительности продолжает отображаться.",
+		["zh-cn"] = "开关减益层数显示（例如“x 4”）。关闭后会隐藏层数文字，但持续时间环仍然显示。",
+	},
+	debuff_stacks_percentage_enable = {
+		en = "Show debuff percentage?",
+		ru = "Показывать процент ослабления?",
+		["zh-cn"] = "显示减益百分比？",
+	},
+	debuff_stacks_percentage_enable_tooltip = {
+		en = "Toggle the debuff percentage display. Disabling this hides percentage text, but the duration ring keeps showing.",
+		ru = "Переключает отображение процентов ослабления. При отключении текст процентов скрывается, но кольцо длительности продолжает отображаться.",
+		["zh-cn"] = "开关减益百分比显示。关闭后会隐藏百分比文字，但持续时间环仍然显示。",
 	},
 	debuff_stacks_show_x_tooltip = {
 		en = "Toggle to show the 'X' on the debuff stacks, meaning the multiplier. If disabled, will just show the number.",
@@ -4159,7 +4238,7 @@ local insert_editor_localisation = function(localisation_table)
 		},
 		ei_scope_type_note = {
 			en = "Overrides on an enemy type apply to every enemy of that type, unless the enemy has its own override.",
-			ru = "Переопределения типа врага применяются ко всем врагам этого типа, если только у врага нет собственных переопределений.",
+			ru = "Переопределения ��ипа врага ��риме��яю��ся ко всем ���рагам этого типа, если только у врага нет собственных переопределений.",
 			["zh-cn"] = "敌人类型的覆盖项适用于该类型的所有敌人，除非该敌人有自己的覆盖项。",
 		},
 		ei_scope_breed_note = {

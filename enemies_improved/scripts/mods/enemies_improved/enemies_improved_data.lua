@@ -102,6 +102,56 @@ mod.debuff_styles = {
 		icon = "content/ui/materials/hud/interactions/icons/enemy",
 		colour = { 255, 255, 185, 100 },
 	},
+
+	empowered = {
+		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_nurgle",
+		colour = { 255, 80, 255, 80 },
+	},
+
+	stimmed = {
+		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_stimmed_minions",
+		colour = { 255, 80, 220, 255 },
+	},
+
+	bolstered = {
+		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_rampaging_enemies",
+		colour = { 255, 255, 140, 40 },
+	},
+
+	corrupted = {
+		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_nurgle",
+		colour = { 255, 180, 80, 255 },
+	},
+
+	toughened = {
+		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_skin",
+		colour = { 255, 230, 200, 140 },
+	},
+
+	enraged = {
+		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_final_toll",
+		colour = { 255, 255, 60, 60 },
+	},
+
+	garden = {
+		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_encroaching_garden",
+		colour = { 255, 120, 255, 120 },
+	},
+
+	parasite = {
+		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_parasite",
+		colour = { 255, 200, 100, 255 },
+	},
+
+	flies = {
+		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_ember",
+		colour = { 255, 180, 200, 120 },
+	},
+
+	immune = {
+		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_rotten_armor",
+		colour = { 255, 180, 180, 180 },
+	},
 }
 
 mod.debuff_style_default_colours = {}
@@ -303,6 +353,71 @@ mod.debuffs = {
 	},
 
 	weapon_malfunction = { name = "weapon_malfunction", type = "utility", group = "generic" },
+
+	-- Enemy buffs (positive effects)
+	empowered_poxwalker = { name = "empowered_poxwalker", type = "buff", group = "empowered" },
+	empowered_by_pox_gas = { name = "empowered_by_pox_gas", type = "buff", group = "empowered" },
+	empowered_poxwalker_with_duration = {
+		name = "empowered_poxwalker_with_duration",
+		type = "buff",
+		group = "empowered",
+	},
+	empowered_twin = { name = "empowered_twin", type = "buff", group = "empowered" },
+
+	mutator_stimmed_minion_blue = { name = "mutator_stimmed_minion_blue", type = "buff", group = "stimmed" },
+	mutator_stimmed_minion_green = { name = "mutator_stimmed_minion_green", type = "buff", group = "stimmed" },
+	mutator_stimmed_minion_red = { name = "mutator_stimmed_minion_red", type = "buff", group = "stimmed" },
+	mutator_stimmed_minion_yellow = { name = "mutator_stimmed_minion_yellow", type = "buff", group = "stimmed" },
+	mutator_stimmed_minion_purple = { name = "mutator_stimmed_minion_purple", type = "buff", group = "stimmed" },
+	ogryn_mutator_stimmed_minion_blue = {
+		name = "ogryn_mutator_stimmed_minion_blue",
+		type = "buff",
+		group = "stimmed",
+	},
+	ogryn_mutator_stimmed_minion_green = {
+		name = "ogryn_mutator_stimmed_minion_green",
+		type = "buff",
+		group = "stimmed",
+	},
+	ogryn_mutator_stimmed_minion_red = { name = "ogryn_mutator_stimmed_minion_red", type = "buff", group = "stimmed" },
+	ogryn_mutator_stimmed_minion_yellow = {
+		name = "ogryn_mutator_stimmed_minion_yellow",
+		type = "buff",
+		group = "stimmed",
+	},
+	grudge_mark_captain_stimmed = { name = "grudge_mark_captain_stimmed", type = "buff", group = "stimmed" },
+
+	havoc_bolstering = { name = "havoc_bolstering", type = "buff", group = "bolstered" },
+	havoc_corrupted_enemies = { name = "havoc_corrupted_enemies", type = "buff", group = "corrupted" },
+	havoc_toughened_skin = { name = "havoc_toughened_skin", type = "buff", group = "toughened" },
+	havoc_enraged_enemies = { name = "havoc_enraged_enemies", type = "buff", group = "enraged" },
+	mutator_minion_nurgle_blessing_tougher = {
+		name = "mutator_minion_nurgle_blessing_tougher",
+		type = "buff",
+		group = "empowered",
+	},
+	mutator_rotten_armor = { name = "mutator_rotten_armor", type = "buff", group = "toughened" },
+	havoc_encroaching_garden = { name = "havoc_encroaching_garden", type = "buff", group = "garden" },
+	havoc_nurgle_elite_moral_improve = {
+		name = "havoc_nurgle_elite_moral_improve",
+		type = "buff",
+		group = "parasite",
+	},
+	grudge_mark_separation_anxiety_enraged = {
+		name = "grudge_mark_separation_anxiety_enraged",
+		type = "buff",
+		group = "enraged",
+	},
+	grudge_mark_houndmaster_pack_alpha_enraged = {
+		name = "grudge_mark_houndmaster_pack_alpha_enraged",
+		type = "buff",
+		group = "enraged",
+	},
+
+	blessed_by_the_garden = { name = "blessed_by_the_garden", type = "buff", group = "garden" },
+	blessed_by_the_garden_immunity = { name = "blessed_by_the_garden_immunity", type = "buff", group = "garden" },
+	blessed_by_nurgle_parasite = { name = "blessed_by_nurgle_parasite", type = "buff", group = "parasite" },
+	expedition_nurgle_flies = { name = "expedition_nurgle_flies", type = "buff", group = "flies" },
 }
 
 mod.default_debuffs = table.clone(mod.debuffs)
@@ -781,11 +896,11 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "max_active_enemies",
 			type = "numeric",
-			default_value = 20,
+			default_value = 10,
 			decimals_number = 0,
 			step_size_value = 1,
 			range = {
-				10,
+				5,
 				50,
 			},
 			tooltip = "max_active_enemies_tooltip",
@@ -2587,6 +2702,12 @@ table.insert(mod.settings_widgets, {
 			tooltip = "debuff_utility_enable_tooltip",
 		},
 		{
+			setting_id = "debuff_buffs_enable",
+			type = "checkbox",
+			default_value = false,
+			tooltip = "debuff_buffs_enable_tooltip",
+		},
+		{
 			setting_id = "debuff_keyword_enable",
 			type = "checkbox",
 			default_value = true,
@@ -2779,6 +2900,12 @@ table.insert(mod.settings_widgets, {
 			tooltip = "debuff_stacks_enable_tooltip",
 		},
 		{
+			setting_id = "debuff_stacks_percentage_enable",
+			type = "checkbox",
+			default_value = true,
+			tooltip = "debuff_stacks_percentage_enable_tooltip",
+		},
+		{
 			setting_id = "debuff_stacks_show_x",
 			type = "checkbox",
 			default_value = true,
@@ -2879,6 +3006,30 @@ table.insert(mod.settings_widgets, {
 			type = "checkbox",
 			default_value = true,
 			tooltip = "debuff_duration_ring_tooltip",
+		},
+		{
+			setting_id = "debuff_duration_ring_thickness",
+			type = "numeric",
+			default_value = 0.14,
+			range = {
+				0.02,
+				1,
+			},
+			decimals_number = 2,
+			step_size_value = 0.01,
+			tooltip = "debuff_duration_ring_thickness_tooltip",
+		},
+		{
+			setting_id = "debuff_duration_ring_size",
+			type = "numeric",
+			default_value = 1,
+			range = {
+				0.5,
+				3,
+			},
+			decimals_number = 2,
+			step_size_value = 0.05,
+			tooltip = "debuff_duration_ring_size_tooltip",
 		},
 		{
 			setting_id = "debuff_duration_ring_colour_mode",
