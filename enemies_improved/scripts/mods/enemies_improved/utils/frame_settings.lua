@@ -284,7 +284,6 @@ mod.build_frame_settings = function(dt)
 	fs.hb_toggle_ghostbar = mod:get("hb_toggle_ghostbar")
 	fs.healthbar_segments_enable = mod:get("healthbar_segments_enable")
 	fs.hb_text_show_max_health = mod:get("hb_text_show_max_health")
-	fs.hb_text_inside_bar = mod:get("hb_text_inside_bar")
 	fs.hb_text_top_left_01 = mod:get("hb_text_top_left_01")
 	fs.hb_text_top_left_01_only_meatgrinder = mod:get("hb_text_top_left_01_only_meatgrinder")
 	fs.hb_text_bottom_left_01 = mod:get("hb_text_bottom_left_01")
@@ -450,7 +449,6 @@ mod.build_frame_settings = function(dt)
 	fs.debuff_keyword_enable = mod:get("debuff_keyword_enable")
 	fs.debuff_dot_enable = mod:get("debuff_dot_enable")
 	fs.debuff_utility_enable = mod:get("debuff_utility_enable")
-	fs.debuff_buffs_enable = mod:get("debuff_buffs_enable")
 	fs.debuff_names = mod:get("debuff_names")
 	fs.debuff_names_fade = mod:get("debuff_names_fade")
 	fs.debuff_horde_global_enable = mod:get("debuff_horde_global_enable")
@@ -459,12 +457,6 @@ mod.build_frame_settings = function(dt)
 	fs.debuffs_combine = mod:get("debuffs_combine")
 	fs.split_debuff_types = mod:get("split_debuff_types")
 	fs.debuff_icons = mod:get("debuff_icons")
-	fs.debuff_duration_ring = mod:get("debuff_duration_ring")
-	fs.debuff_duration_ring_thickness = mod:get("debuff_duration_ring_thickness") or 0.14
-	fs.debuff_duration_ring_size = mod:get("debuff_duration_ring_size") or 1
-	fs.debuff_duration_ring_colour_mode = mod:get("debuff_duration_ring_colour_mode") or "icon"
-	fs.debuff_stacks_enable = mod:get("debuff_stacks_enable")
-	fs.debuff_stacks_percentage_enable = mod:get("debuff_stacks_percentage_enable")
 	fs.debuff_max_stacks_scale = mod:get("debuff_max_stacks_scale")
 	fs.debuff_stacks_icon_colour = mod:get("debuff_stacks_icon_colour")
 	fs.debuff_max_stacks_colour_toggle = mod:get("debuff_max_stacks_colour_toggle")
@@ -499,25 +491,6 @@ mod.build_frame_settings = function(dt)
 		r,
 		g,
 		b,
-	}
-
-	local ring_r = mod:get("debuff_duration_ring_colour_R")
-	local ring_g = mod:get("debuff_duration_ring_colour_G")
-	local ring_b = mod:get("debuff_duration_ring_colour_B")
-	local ring_a = mod:get("debuff_duration_ring_colour_A")
-
-	if not ring_r or not ring_g or not ring_b or not ring_a then
-		ring_r = 255
-		ring_g = 255
-		ring_b = 255
-		ring_a = 255
-	end
-
-	fs.debuff_duration_ring_colour = {
-		ring_a,
-		ring_r,
-		ring_g,
-		ring_b,
 	}
 
 	fs.remove_tag_skull = mod:get("remove_tag_skull")

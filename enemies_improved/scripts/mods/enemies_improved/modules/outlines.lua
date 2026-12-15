@@ -144,6 +144,10 @@ mod.remove_outline = function(unit, outline, outline_system)
 end
 
 mod.add_outline = function(unit, outline, outline_system)
+	if true then
+		return
+	end
+
 	if unit and outline and outline_system and Unit.alive(unit) then
 		outline_system:add_outline(unit, outline)
 		if

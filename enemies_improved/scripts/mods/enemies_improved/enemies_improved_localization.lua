@@ -306,7 +306,6 @@ table.insert(localisations_to_add, {
 
 	holy = {
 		en = "Sanctification",
-		["zh-cn"] = "圣化",
 	},
 
 	rending = {
@@ -378,47 +377,6 @@ table.insert(localisations_to_add, {
 		ru = "Ослеплён",
 		["zh-cn"] = "致盲",
 	},
-	taunt = {
-		en = "Taunted",
-		ru = "Спровоцирован",
-		["zh-cn"] = "嘲讽",
-	},
-
-	-- Enemy Buffs Localisation
-	empowered_poxwalker = { en = "Empowered (Pox Gas)" },
-	empowered_by_pox_gas = { en = "Empowered by Pox Gas" },
-	empowered_poxwalker_with_duration = { en = "Empowered (Pox Gas)" },
-	empowered_twin = { en = "Empowered (Twin)" },
-
-	mutator_stimmed_minion_blue = { en = "Stimmed (Blue)" },
-	mutator_stimmed_minion_green = { en = "Stimmed (Green)" },
-	mutator_stimmed_minion_red = { en = "Stimmed (Red)" },
-	mutator_stimmed_minion_yellow = { en = "Stimmed (Yellow)" },
-	mutator_stimmed_minion_purple = { en = "Stimmed (Purple)" },
-	mutator_minion_nurgle_blessing_tougher = { en = "Nurgle Blessing" },
-	mutator_rotten_armor = { en = "Rotten Armor" },
-
-	ogryn_mutator_stimmed_minion_blue = { en = "Stimmed Ogryn (Blue)" },
-	ogryn_mutator_stimmed_minion_green = { en = "Stimmed Ogryn (Green)" },
-	ogryn_mutator_stimmed_minion_red = { en = "Stimmed Ogryn (Red)" },
-	ogryn_mutator_stimmed_minion_yellow = { en = "Stimmed Ogryn (Yellow)" },
-
-	grudge_mark_captain_stimmed = { en = "Captain Stimmed" },
-	grudge_mark_separation_anxiety_enraged = { en = "Enraged (Separation Anxiety)" },
-	grudge_mark_houndmaster_pack_alpha_enraged = { en = "Enraged (Pack Alpha)" },
-
-	havoc_bolstering = { en = "Bolstered" },
-	havoc_corrupted_enemies = { en = "Corrupted" },
-	havoc_toughened_skin = { en = "Toughened Skin" },
-	havoc_enraged_enemies = { en = "Enraged" },
-	havoc_encroaching_garden = { en = "Encroaching Garden" },
-	havoc_nurgle_elite_moral_improve = { en = "Nurgle Parasite Aura" },
-
-	blessed_by_the_garden = { en = "Blessed by the Garden" },
-	blessed_by_the_garden_immunity = { en = "Garden Immunity" },
-	blessed_by_nurgle_parasite = { en = "Nurgle Parasite" },
-
-	expedition_nurgle_flies = { en = "Nurgle Flies" },
 
 	-- Debuffs Localisation
 	bleed = {
@@ -460,11 +418,6 @@ table.insert(localisations_to_add, {
 		en = "Blinded (Smoke Grenade)",
 		ru = "Ослеплён (Дымовая граната)",
 		["zh-cn"] = "致盲（烟雾雷）",
-	},
-	dauntless_taunted = {
-		en = "Taunted",
-		ru = "Спровоцирован",
-		["zh-cn"] = "嘲讽",
 	},
 	warp_fire = {
 		en = "Warpfire",
@@ -784,9 +737,6 @@ table.insert(localisations_to_add, {
 		ru = "+ Урон (Перегрузка)",
 		["zh-cn"] = "+增伤（过载）",
 	},
-	concealed = {
-		en = "Concealed",
-	},
 })
 
 -- enemy type localisations
@@ -1012,11 +962,9 @@ table.insert(localisations_to_add, {
 	},
 	depth_fading_amount = {
 		en = "Depth Fading Amount",
-		["zh-cn"] = "深度淡化强度",
 	},
 	depth_fading_amount_tooltip = {
 		en = "The amount the enemies improved widgets will be dimmed with distance and/or enemies infront of them. A lower value means more fading, higher means less fading. Good values are generally around 0.6-0.9.",
-		["zh-cn"] = "敌人增强UI组件随距离、或是被前方敌人遮挡时变暗的程度。数值越低淡化效果越强，越高则淡化越弱。推荐取值一般在0.6–0.9之间。",
 	},
 	spatial_culling = {
 		en = "Enable Spatial Culling?",
@@ -1026,15 +974,13 @@ table.insert(localisations_to_add, {
 	spatial_culling_tooltip = {
 		en = "Toggle spatial culling for Enemies Improved UI elements.\n\nThe culling essentially gives each enemy a priority based on their distance to the player, their class, and if you're looking close to them… and then hides ones that are further/less priority. So in a dense cluster, you'll see all the front running enemies, and important elites like disablers, snipers, daemonhosts etc. But the others at the back/in the middle of the group won't even get counted/included until they become at the front.\n\nHelps FPS in dense elite hordes.\n\n\nSTRONGLY SUGGEST KEEPING THIS ENABLED",
 		ru = "Включает пространственное отсечение для элементов интерфейса Улучшенных врагов. Каждому врагу присваивается приоритет на основе расстояния до игрока, его класса и того, смотрите ли вы на него. Враги с более низким приоритетом скрываются. Это позволяет видеть передних врагов и важных элитных (обездвиживателей, снайперов, демонхостов) в плотной группе, а задние/средние не отображаются, пока не окажутся спереди. Помогает сохранить FPS в плотных скоплениях элитной орды.",
-		["zh-cn"] = "开关敌人增强UI元素的空间剔除功能。\n\n该剔除机制会根据敌人与玩家的距离、敌人种类、是否在你的视野附近，为每个敌人分配优先级，隐藏距离更远、优先级更低的敌人。在敌人扎堆时，你能看到前排敌人以及瘫痪者、狙击手、恶魔宿主这类关键精英；而队伍中间、后排的敌人不会被纳入统计，直到它们移动到前排。\n\n精英怪密集时可以提升帧率。\n\n\n强烈建议保持开启",
+		["zh-cn"] = "为UI元素启用空间筛选，根据距离、类型优先级隐藏远处敌人，提升密集怪群时的帧率。",
 	},
 	max_active_enemies = {
 		en = "Max Active Enemies",
-		["zh-cn"] = "最大激活敌人数量",
 	},
 	max_active_enemies_tooltip = {
 		en = "Set a limit on the number of enemies active at once. This is the largest gain for performance, and should be used alongside the spatial culling setting for best results. Darktide struggles rendering more than around 40-50 widgets at once, so using this setting at a lower value (i.e. 25) will massively help performance in dense enemy situations.",
-		["zh-cn"] = "限制同时激活UI的敌人数量。该选项对性能提升效果最明显，建议配合空间剔除一起使用以获得最佳效果。暗潮同时渲染超过40–50个UI组件时压力较大，调低该数值（例如25）能在敌人密集场景大幅改善性能。",
 	},
 	check_line_of_sight = {
 		en = "Check for line of sight?",
@@ -1689,7 +1635,7 @@ table.insert(localisations_to_add, {
 	},
 	special_attack_pulse_speed_tooltip = {
 		en = "Set a speed for the flashing of the special attack warnings. With a lower value being faster flashing.",
-		ru = "Установите скорость мигания предупреждений о специальных атаках. Мень����ее значение = более б������������������������строе мигание.",
+		ru = "Установите скорость мигания предупреждений о специальных атаках. Меньшее значение = более быстрое мигание.",
 		["zh-cn"] = "数值越低，闪烁速度越快。",
 	},
 	outline_specials_colour = {
@@ -1744,7 +1690,7 @@ table.insert(localisations_to_add, {
 	markers_horde_enable_tooltip = {
 		en = "Enables the overhead marker for horde enemies, such as poxwalkers.",
 		ru = "Включает маркеры над головами для орды врагов, например, чумных ходоков.",
-		["zh-cn"] = "为疫变步行者等尸潮怪显示头顶标记。",
+		["zh-cn"] = "为疫变步行者等尸潮怪显��头顶标记。",
 	},
 	markers_non_horde_enable = {
 		en = "Enable Overhead Markers for non-horde enemies?",
@@ -2036,16 +1982,6 @@ table.insert(localisations_to_add, {
 		ru = "Включает текст на полоске здоровья (имя, цифры здоровья, тип брони). Если отключено, текст скрыт, но полоса может отображаться.",
 		["zh-cn"] = "开关血条上的文字（敌人名称、血量数值、护甲类型），关闭文字后血量条依旧正常显示。",
 	},
-	hb_text_inside_bar = {
-		en = "Show health text inside the bar?",
-		ru = "Показывать текст здоровья внутри полоски?",
-		["zh-cn"] = "在血条内部显示血量文字？",
-	},
-	hb_text_inside_bar_tooltip = {
-		en = "Moves any health text slots (the ones set to 'health') inside the healthbar, centred vertically. The text scales down to fit the bar height and grows back up to your text size setting.",
-		ru = "Перемещает слоты с текстом здоровья (установленные на «health») внутрь полоски здоровья по центру по вертикали. Текст уменьшается, чтобы поместиться по высоте полоски, и увеличивается до вашего размера текста.",
-		["zh-cn"] = "将设置为“health”的血量文字槽位移到血条内部并垂直居中。文字会自动缩小以适应血条高度，并在空间允许时放大到你的文字大小设置。",
-	},
 	hb_y_offset = {
 		en = "Adjust Y offset for healthbars",
 		ru = "Смещение Y для полосок здоровья",
@@ -2068,19 +2004,15 @@ table.insert(localisations_to_add, {
 	},
 	hb_text_top_left_01_only_meatgrinder = {
 		en = "Only show above healthbar text in Meat Grinder?",
-		["zh-cn"] = "仅在训练场显示血条上方文字？",
 	},
 	hb_text_bottom_left_01_only_meatgrinder = {
 		en = "Only show below healthbar text 1 in Meat Grinder?",
-		["zh-cn"] = "仅在训练场显示血条下方文字1？",
 	},
 	hb_text_bottom_left_02_only_meatgrinder = {
 		en = "Only show below healthbar text 2 in Meat Grinder?",
-		["zh-cn"] = "仅在训练场显示血条下方文字2？",
 	},
 	hb_text_only_meatgrinder_tooltip = {
 		en = "When enabled, this specific healthbar text slot is only shown while in the Meat Grinder (shooting range). Useful for testing layouts without cluttering normal gameplay.",
-		["zh-cn"] = "开启后，该血条文字位仅在训练场（射击靶场）显示。适合调试排版，避免在正式对局里界面杂乱。",
 	},
 	hb_gap_padding_scale = {
 		en = "Healthbar widget gap scale",
@@ -2817,7 +2749,7 @@ table.insert(localisations_to_add, {
 	},
 	healthbar_colour_preset_tooltip = {
 		en = "Pick a preset to apply to all enemy healthbars. Note that the individual overrides will override this.\n\nWARNING: This WILL reset your group overrides to these colours.",
-		ru = "Выберите пресет для применения ко всем поло��к��м здоровья врагов. Индивидуальные пе��ео��ре��ел��ни�� имеют п��иоритет. ВНИМАНИЕ: это сбросит ваши групповые настройки на эти цвета.",
+		ru = "Выберите пресет для применения ко всем полоскам здоровья врагов. Индивидуальные переопределения имеют приоритет. ВНИМАНИЕ: это сбросит ваши групповые настройки на эти цвета.",
 		["zh-cn"] = "选择一套配色应用到全部敌人血条，单独敌人的自定义设置优先级高于该预设。\n警告：执行后会重置所有敌人分组的自定义颜色。",
 	},
 	red = {
@@ -2868,16 +2800,6 @@ table.insert(localisations_to_add, {
 		en = "Utility debuffs are displayed downwards and include things like rending, damage increases, weakening.",
 		ru = "Полезные ослабления отображаются вниз и включают пробивание, увеличение урона, ослабление.",
 		["zh-cn"] = "脆弱、增伤、虚弱等功能效果向下显示。",
-	},
-	debuff_buffs_enable = {
-		en = "Enable enemy buffs",
-		ru = "Включить положительные эффекты врагов",
-		["zh-cn"] = "显示敌人增益",
-	},
-	debuff_buffs_enable_tooltip = {
-		en = "Shows active positive enemy buffs, such as empowered, stimmed, bolstered, corrupted and enraged effects.",
-		ru = "Показывает активные положительные эффекты врагов, такие как усиление, стимуляция, поддержка, порча и ярость.",
-		["zh-cn"] = "显示敌人身上的正面增益，例如强化、兴奋剂、鼓舞、腐化和狂暴效果。",
 	},
 	debuff_keyword_enable = {
 		en = "Enable keyword state debuffs",
@@ -2998,86 +2920,6 @@ table.insert(localisations_to_add, {
 		en = "Decide whether to show the debuff icons or not.",
 		ru = "Решите, показывать ли иконки ослаблений.",
 		["zh-cn"] = "选择是否显示减益效果图标。",
-	},
-	debuff_duration_ring = {
-		en = "Toggle Debuff Duration Ring",
-		ru = "Включить кольцо длительности ослаблений",
-		["zh-cn"] = "显示减益持续时间环",
-	},
-	debuff_duration_ring_tooltip = {
-		en = "Draw a ring that empties anti-clockwise as the debuff runs out. Debuffs with a known timer count down; persistent debuffs keep a full ring. When debuff icons are disabled, the ring is drawn around the stack number instead.",
-		ru = "Рисует кольцо, которое опустошается против часовой стрелки по мере окончания эффекта. Ослабления с известным таймером отсчитываются; постоянные ослабления сохраняют полное кольцо. Если иконки ослаблений отключены, кольцо рисуется вокруг числа слоёв.",
-		["zh-cn"] = "绘制一个随时间逆时针减少的圆环。有已知计时的减益会倒计时；持续减益保持完整圆环。关闭减益图标时，圆环会绘制在层数周围。",
-	},
-	debuff_duration_ring_thickness = {
-		en = "Duration Ring Thickness",
-		ru = "Толщина кольца длительности",
-		["zh-cn"] = "持续时间环厚度",
-	},
-	debuff_duration_ring_thickness_tooltip = {
-		en = "Controls the thickness of the duration ring. The outer edge stays in place while the inner edge grows; at 1.00 it becomes a full pie.",
-		ru = "Управляет толщиной кольца длительности. Внешний край остаётся на месте, а внутренний растёт; при 1.00 кольцо становится полным сектором.",
-		["zh-cn"] = "控制持续时间环的厚度。外缘保持不动，内缘向内扩展；设为 1.00 时变为完整的扇形。",
-	},
-	debuff_duration_ring_size = {
-		en = "Duration Ring Size",
-		ru = "Размер кольца длительности",
-		["zh-cn"] = "持续时间环大小",
-	},
-	debuff_duration_ring_size_tooltip = {
-		en = "Increases the radius of the duration ring around the icon or stack number.",
-		ru = "Увеличивает радиус кольца длительности вокруг иконки или числа слоёв.",
-		["zh-cn"] = "增大图标或层数周围持续时间环的半径。",
-	},
-	debuff_duration_ring_colour_mode = {
-		en = "Duration Ring Colour Mode",
-		ru = "Цвет кольца длительности",
-		["zh-cn"] = "持续时间环颜色",
-	},
-	debuff_duration_ring_colour_rgb = {
-		en = "Duration Ring Colour",
-		ru = "Цвет кольца длительности",
-		["zh-cn"] = "持续时间环颜色",
-	},
-	debuff_duration_ring_colour_mode_tooltip = {
-		en = "Choose whether the duration ring follows the debuff icon colour or uses your own custom colour.",
-		ru = "Выберите, будет ли кольцо ��лит��льности следовать цвету иконки ослабления или использовать ваш собственный цвет.",
-		["zh-cn"] = "选择持续时间环跟随减益图标颜色，或使用自定义颜色。",
-	},
-	ring_colour_mode_icon = {
-		en = "Follow icon colour",
-		ru = "Как у иконки",
-		["zh-cn"] = "跟随图标颜色",
-	},
-	ring_colour_mode_custom = {
-		en = "Specify colour",
-		ru = "Указать цвет",
-		["zh-cn"] = "指定颜色",
-	},
-	debuff_duration_ring_colour_A = {
-		en = "Duration Ring Alpha",
-		ru = "Прозрачность кольца длительности",
-		["zh-cn"] = "持续时间环透明度",
-	},
-	debuff_duration_ring_colour_R = {
-		en = "Duration Ring Red",
-		ru = "Красный канал кольца длительности",
-		["zh-cn"] = "持续时间环红色",
-	},
-	debuff_duration_ring_colour_G = {
-		en = "Duration Ring Green",
-		ru = "Зелёный канал кольца длительности",
-		["zh-cn"] = "持续时间环绿色",
-	},
-	debuff_duration_ring_colour_B = {
-		en = "Duration Ring Blue",
-		ru = "Синий канал кольца длительности",
-		["zh-cn"] = "持续时间环蓝色",
-	},
-	debuff_duration_ring_colour_tooltip = {
-		en = "Used when the duration ring colour is set to 'Specify colour'. Alpha controls opacity.",
-		ru = "Используется, когда цвет кольца длительности установлен на «Указать цвет». Альфа управляет прозрачностью.",
-		["zh-cn"] = "当持续时间环颜色设置为“指定颜色”时使用，Alpha 控制透明度。",
 	},
 	debuff_stacks_icon_colour = {
 		en = "Debuff Stacks use Icon Colour?",
@@ -3214,26 +3056,6 @@ table.insert(localisations_to_add, {
 		en = "Show 'X' on stacks?",
 		ru = "Показывать 'X' перед количеством?",
 		["zh-cn"] = "层数显示X",
-	},
-	debuff_stacks_enable = {
-		en = "Show debuff stack count?",
-		ru = "Показывать количество слоёв ослабления?",
-		["zh-cn"] = "显示减益层数？",
-	},
-	debuff_stacks_enable_tooltip = {
-		en = "Toggle the debuff stack count display (for example 'x 4'). Disabling this hides stack count text, but the duration ring keeps showing.",
-		ru = "Переключает отображение количества слоёв ослабления (например, «x 4»). При отключении текст количества скрывается, но кольцо длительности продолжает отображаться.",
-		["zh-cn"] = "开关减益层数显示（例如“x 4”）。关闭后会隐藏层数文字，但持续时间环仍然显示。",
-	},
-	debuff_stacks_percentage_enable = {
-		en = "Show debuff percentage?",
-		ru = "Показывать процент ослабления?",
-		["zh-cn"] = "显示减益百分比？",
-	},
-	debuff_stacks_percentage_enable_tooltip = {
-		en = "Toggle the debuff percentage display. Disabling this hides percentage text, but the duration ring keeps showing.",
-		ru = "Переключает отображение процентов ослабления. При отключении текст процентов скрывается, но кольцо длительности продолжает отображаться.",
-		["zh-cn"] = "开关减益百分比显示。关闭后会隐藏百分比文字，但持续时间环仍然显示。",
 	},
 	debuff_stacks_show_x_tooltip = {
 		en = "Toggle to show the 'X' on the debuff stacks, meaning the multiplier. If disabled, will just show the number.",
@@ -4243,7 +4065,7 @@ local insert_editor_localisation = function(localisation_table)
 		},
 		ei_scope_type_note = {
 			en = "Overrides on an enemy type apply to every enemy of that type, unless the enemy has its own override.",
-			ru = "Переопределения ��ипа врага ��риме��яю��ся ко всем ���рагам этого типа, если только у врага нет собственных переопределений.",
+			ru = "Переопределения типа врага применяются ко всем врагам этого типа, если только у врага нет собственных переопределений.",
 			["zh-cn"] = "敌人类型的覆盖项适用于该类型的所有敌人，除非该敌人有自己的覆盖项。",
 		},
 		ei_scope_breed_note = {
@@ -4495,9 +4317,6 @@ local insert_editor_localisation = function(localisation_table)
 			en = "Icons",
 			ru = "Иконки",
 			["zh-cn"] = "图标",
-		},
-		ei_sec_duration = {
-			en = "Duration Ring",
 		},
 		ei_sec_names = {
 			en = "Names",

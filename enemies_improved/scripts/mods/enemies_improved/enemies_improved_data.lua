@@ -68,11 +68,6 @@ mod.debuff_styles = {
 		colour = { 255, 200, 200, 200 },
 	},
 
-	taunt = {
-		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_rampaging_enemies",
-		colour = { 255, 255, 90, 40 },
-	},
-
 	damage_taken = {
 		icon = "content/ui/materials/hud/interactions/icons/enemy",
 		colour = { 255, 255, 185, 100 },
@@ -101,56 +96,6 @@ mod.debuff_styles = {
 	toxin_damage = {
 		icon = "content/ui/materials/hud/interactions/icons/enemy",
 		colour = { 255, 255, 185, 100 },
-	},
-
-	empowered = {
-		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_nurgle",
-		colour = { 255, 80, 255, 80 },
-	},
-
-	stimmed = {
-		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_stimmed_minions",
-		colour = { 255, 80, 220, 255 },
-	},
-
-	bolstered = {
-		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_rampaging_enemies",
-		colour = { 255, 255, 140, 40 },
-	},
-
-	corrupted = {
-		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_nurgle",
-		colour = { 255, 180, 80, 255 },
-	},
-
-	toughened = {
-		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_skin",
-		colour = { 255, 230, 200, 140 },
-	},
-
-	enraged = {
-		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_final_toll",
-		colour = { 255, 255, 60, 60 },
-	},
-
-	garden = {
-		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_encroaching_garden",
-		colour = { 255, 120, 255, 120 },
-	},
-
-	parasite = {
-		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_parasite",
-		colour = { 255, 200, 100, 255 },
-	},
-
-	flies = {
-		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_ember",
-		colour = { 255, 180, 200, 120 },
-	},
-
-	immune = {
-		icon = "content/ui/materials/icons/circumstances/havoc/havoc_mutator_rotten_armor",
-		colour = { 255, 180, 180, 180 },
 	},
 }
 
@@ -302,24 +247,6 @@ mod.debuffs = {
 		type = "utility",
 		group = "damage_taken",
 	},
-
-	-- Sister Novitiate Debuffs
-	dauntless_ability_banner_vs_monsters_damage_taken_multiplier = {
-		name = "dauntless_ability_banner_vs_monsters_damage_taken_multiplier",
-		type = "utility",
-		group = "damage_taken",
-	},
-	hordes_buff_dauntless_banner_ogryn_time_bomb = {
-		name = "hordes_buff_dauntless_banner_ogryn_time_bomb",
-		type = "utility",
-		group = "damage_taken",
-	},
-	dauntless_taunted = {
-		name = "dauntless_taunted",
-		type = "utility",
-		group = "taunt",
-	},
-
 	-- New weapon debuffs
 	phosphor_rending_debuff = {
 		name = "phosphor_rending_debuff",
@@ -353,71 +280,6 @@ mod.debuffs = {
 	},
 
 	weapon_malfunction = { name = "weapon_malfunction", type = "utility", group = "generic" },
-
-	-- Enemy buffs (positive effects)
-	empowered_poxwalker = { name = "empowered_poxwalker", type = "buff", group = "empowered" },
-	empowered_by_pox_gas = { name = "empowered_by_pox_gas", type = "buff", group = "empowered" },
-	empowered_poxwalker_with_duration = {
-		name = "empowered_poxwalker_with_duration",
-		type = "buff",
-		group = "empowered",
-	},
-	empowered_twin = { name = "empowered_twin", type = "buff", group = "empowered" },
-
-	mutator_stimmed_minion_blue = { name = "mutator_stimmed_minion_blue", type = "buff", group = "stimmed" },
-	mutator_stimmed_minion_green = { name = "mutator_stimmed_minion_green", type = "buff", group = "stimmed" },
-	mutator_stimmed_minion_red = { name = "mutator_stimmed_minion_red", type = "buff", group = "stimmed" },
-	mutator_stimmed_minion_yellow = { name = "mutator_stimmed_minion_yellow", type = "buff", group = "stimmed" },
-	mutator_stimmed_minion_purple = { name = "mutator_stimmed_minion_purple", type = "buff", group = "stimmed" },
-	ogryn_mutator_stimmed_minion_blue = {
-		name = "ogryn_mutator_stimmed_minion_blue",
-		type = "buff",
-		group = "stimmed",
-	},
-	ogryn_mutator_stimmed_minion_green = {
-		name = "ogryn_mutator_stimmed_minion_green",
-		type = "buff",
-		group = "stimmed",
-	},
-	ogryn_mutator_stimmed_minion_red = { name = "ogryn_mutator_stimmed_minion_red", type = "buff", group = "stimmed" },
-	ogryn_mutator_stimmed_minion_yellow = {
-		name = "ogryn_mutator_stimmed_minion_yellow",
-		type = "buff",
-		group = "stimmed",
-	},
-	grudge_mark_captain_stimmed = { name = "grudge_mark_captain_stimmed", type = "buff", group = "stimmed" },
-
-	havoc_bolstering = { name = "havoc_bolstering", type = "buff", group = "bolstered" },
-	havoc_corrupted_enemies = { name = "havoc_corrupted_enemies", type = "buff", group = "corrupted" },
-	havoc_toughened_skin = { name = "havoc_toughened_skin", type = "buff", group = "toughened" },
-	havoc_enraged_enemies = { name = "havoc_enraged_enemies", type = "buff", group = "enraged" },
-	mutator_minion_nurgle_blessing_tougher = {
-		name = "mutator_minion_nurgle_blessing_tougher",
-		type = "buff",
-		group = "empowered",
-	},
-	mutator_rotten_armor = { name = "mutator_rotten_armor", type = "buff", group = "toughened" },
-	havoc_encroaching_garden = { name = "havoc_encroaching_garden", type = "buff", group = "garden" },
-	havoc_nurgle_elite_moral_improve = {
-		name = "havoc_nurgle_elite_moral_improve",
-		type = "buff",
-		group = "parasite",
-	},
-	grudge_mark_separation_anxiety_enraged = {
-		name = "grudge_mark_separation_anxiety_enraged",
-		type = "buff",
-		group = "enraged",
-	},
-	grudge_mark_houndmaster_pack_alpha_enraged = {
-		name = "grudge_mark_houndmaster_pack_alpha_enraged",
-		type = "buff",
-		group = "enraged",
-	},
-
-	blessed_by_the_garden = { name = "blessed_by_the_garden", type = "buff", group = "garden" },
-	blessed_by_the_garden_immunity = { name = "blessed_by_the_garden_immunity", type = "buff", group = "garden" },
-	blessed_by_nurgle_parasite = { name = "blessed_by_nurgle_parasite", type = "buff", group = "parasite" },
-	expedition_nurgle_flies = { name = "expedition_nurgle_flies", type = "buff", group = "flies" },
 }
 
 mod.default_debuffs = table.clone(mod.debuffs)
@@ -896,11 +758,11 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "max_active_enemies",
 			type = "numeric",
-			default_value = 10,
+			default_value = 20,
 			decimals_number = 0,
 			step_size_value = 1,
 			range = {
-				5,
+				10,
 				50,
 			},
 			tooltip = "max_active_enemies_tooltip",
@@ -1947,12 +1809,6 @@ table.insert(mod.settings_widgets, {
 			tooltip = "hb_enable_text_tooltip",
 		},
 		{
-			setting_id = "hb_text_inside_bar",
-			type = "checkbox",
-			default_value = true,
-			tooltip = "hb_text_inside_bar_tooltip",
-		},
-		{
 			setting_id = "hb_text_show_damage",
 			type = "checkbox",
 			default_value = false,
@@ -1988,7 +1844,7 @@ table.insert(mod.settings_widgets, {
 			setting_id = "hb_text_bottom_left_01",
 			type = "dropdown",
 			options = table.clone(enemy_type_options),
-			default_value = "nothing",
+			default_value = "health",
 			tooltip = "hb_text_bottom_left_01_tooltip",
 		},
 		{
@@ -2001,7 +1857,7 @@ table.insert(mod.settings_widgets, {
 			setting_id = "hb_text_bottom_left_02",
 			type = "dropdown",
 			options = table.clone(enemy_type_options),
-			default_value = "health",
+			default_value = "nothing",
 			tooltip = "hb_text_bottom_left_02_tooltip",
 		},
 		{
@@ -2100,7 +1956,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "hb_size_height",
 			type = "numeric",
-			default_value = 12,
+			default_value = 6,
 			range = {
 				4,
 				25,
@@ -2249,7 +2105,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "healthbar_type_icon_enable",
 			type = "checkbox",
-			default_value = false,
+			default_value = true,
 			tooltip = "healthbar_type_icon_enable_tooltip",
 		},
 		{
@@ -2702,12 +2558,6 @@ table.insert(mod.settings_widgets, {
 			tooltip = "debuff_utility_enable_tooltip",
 		},
 		{
-			setting_id = "debuff_buffs_enable",
-			type = "checkbox",
-			default_value = false,
-			tooltip = "debuff_buffs_enable_tooltip",
-		},
-		{
 			setting_id = "debuff_keyword_enable",
 			type = "checkbox",
 			default_value = true,
@@ -2894,18 +2744,6 @@ table.insert(mod.settings_widgets, {
 	tab = "Debuffs",
 	sub_widgets = {
 		{
-			setting_id = "debuff_stacks_enable",
-			type = "checkbox",
-			default_value = true,
-			tooltip = "debuff_stacks_enable_tooltip",
-		},
-		{
-			setting_id = "debuff_stacks_percentage_enable",
-			type = "checkbox",
-			default_value = true,
-			tooltip = "debuff_stacks_percentage_enable_tooltip",
-		},
-		{
 			setting_id = "debuff_stacks_show_x",
 			type = "checkbox",
 			default_value = true,
@@ -2914,13 +2752,13 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "debuff_stacks_show_x_space",
 			type = "checkbox",
-			default_value = false,
+			default_value = true,
 			tooltip = "debuff_stacks_show_x_space_tooltip",
 		},
 		{
 			setting_id = "debuff_stack_on_icon",
 			type = "checkbox",
-			default_value = true,
+			default_value = false,
 			tooltip = "debuff_stack_on_icon_tooltip",
 		},
 		{
@@ -2932,7 +2770,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "debuff_stacks_font_size",
 			type = "numeric",
-			default_value = 20,
+			default_value = 16,
 			range = {
 				8,
 				48,
@@ -3002,74 +2840,6 @@ table.insert(mod.settings_widgets, {
 			tooltip = "debuff_icons_tooltip",
 		},
 		{
-			setting_id = "debuff_duration_ring",
-			type = "checkbox",
-			default_value = true,
-			tooltip = "debuff_duration_ring_tooltip",
-		},
-		{
-			setting_id = "debuff_duration_ring_thickness",
-			type = "numeric",
-			default_value = 1,
-			range = {
-				0.02,
-				1,
-			},
-			decimals_number = 2,
-			step_size_value = 0.01,
-			tooltip = "debuff_duration_ring_thickness_tooltip",
-		},
-		{
-			setting_id = "debuff_duration_ring_size",
-			type = "numeric",
-			default_value = 1,
-			range = {
-				0.5,
-				3,
-			},
-			decimals_number = 2,
-			step_size_value = 0.05,
-			tooltip = "debuff_duration_ring_size_tooltip",
-		},
-		{
-			setting_id = "debuff_duration_ring_colour_mode",
-			type = "dropdown",
-			options = {
-				{ text = "ring_colour_mode_icon", value = "icon" },
-				{ text = "ring_colour_mode_custom", value = "custom" },
-			},
-			default_value = "custom",
-			tooltip = "debuff_duration_ring_colour_mode_tooltip",
-		},
-		{
-			setting_id = "debuff_duration_ring_colour_A",
-			type = "numeric",
-			default_value = 65,
-			range = { 0, 255 },
-			tooltip = "debuff_duration_ring_colour_tooltip",
-		},
-		{
-			setting_id = "debuff_duration_ring_colour_R",
-			type = "numeric",
-			default_value = 255,
-			range = { 0, 255 },
-			tooltip = "debuff_duration_ring_colour_tooltip",
-		},
-		{
-			setting_id = "debuff_duration_ring_colour_G",
-			type = "numeric",
-			default_value = 255,
-			range = { 0, 255 },
-			tooltip = "debuff_duration_ring_colour_tooltip",
-		},
-		{
-			setting_id = "debuff_duration_ring_colour_B",
-			type = "numeric",
-			default_value = 220,
-			range = { 0, 255 },
-			tooltip = "debuff_duration_ring_colour_tooltip",
-		},
-		{
 			setting_id = "debuff_icon_scale",
 			type = "numeric",
 			default_value = 1,
@@ -3103,7 +2873,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "debuff_gap_icon_stack_offset",
 			type = "numeric",
-			default_value = 1.3,
+			default_value = 0.9,
 			range = {
 				-1.5,
 				1.5,
@@ -3127,7 +2897,7 @@ table.insert(mod.settings_widgets, {
 		{
 			setting_id = "debuff_x_offset",
 			type = "numeric",
-			default_value = 0.51,
+			default_value = 0.54,
 			range = {
 				0.1,
 				2,
