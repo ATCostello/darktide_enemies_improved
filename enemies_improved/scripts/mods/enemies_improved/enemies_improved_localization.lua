@@ -321,6 +321,12 @@ table.insert(localisations_to_add, {
 		["zh-cn"] = "+伤害",
 	},
 
+	dauntless_ability_banner_vs_monsters_damage_taken_multiplier = {
+		en = "+ Damage",
+		ru = "+ Урон",
+		["zh-cn"] = "+伤害",
+	},
+
 	melee_damage_taken = {
 		en = "+ Melee Damage",
 		ru = "+ Ближний урон",
@@ -1896,6 +1902,31 @@ table.insert(localisations_to_add, {
 		ru = "Показывать маркеры над головами, полоски здоровья и ослабления только для врагов, отмеченных союзником.",
 		["zh-cn"] = "只有被队友标记的敌人，才会显示头顶标记、血条以及减益效果。",
 	},
+	only_tagged_enemies_mode = {
+		en = "Tag visibility mode",
+		ru = "Режим отображения по метке",
+		["zh-cn"] = "标记显示模式",
+	},
+	only_tagged_enemies_mode_tooltip = {
+		en = "Off: no tag filtering. Only tagged: show units only while tagged. Force enable tagged: tagged units ignore visibility limits such as hide-after-no-damage and per-enemy type off switches.",
+		ru = "Выключено: фильтрация по метке не используется. Только отмеченные: показывать юнитов только пока они отмечены. Принудительно включать отмеченных: отмеченные юниты игнорируют ограничения видимости, такие как скрытие после получения урона и выключенные переключатели типов врагов.",
+		["zh-cn"] = "关闭：不按标记过滤。仅标记：仅在敌人被标记时显示。强制启用标记单位：被标记的敌人会忽略“受伤后隐藏”和敌人类型关闭开关等可见性限制。",
+	},
+	only_tagged_enemies_mode_off = {
+		en = "Off",
+		ru = "Выключено",
+		["zh-cn"] = "关闭",
+	},
+	only_tagged_enemies_mode_only_tagged = {
+		en = "Only tagged",
+		ru = "Только отмеченные",
+		["zh-cn"] = "仅标记敌人",
+	},
+	only_tagged_enemies_mode_force_enable_tagged = {
+		en = "Force enable tagged",
+		ru = "Принудительно включать отмеченных",
+		["zh-cn"] = "强制启用标记敌人",
+	},
 })
 
 -- stagger settings localisations
@@ -2790,6 +2821,16 @@ table.insert(localisations_to_add, {
 		ru = "Включает/отключает стандартные полоски здоровья боссов в верхней части экрана. При отключении они скрываются.",
 		["zh-cn"] = "开启或关闭游戏原生屏幕顶部的头目血条，关闭后原版头目血条会隐藏。",
 	},
+	hb_boss_use_ei_colours = {
+		en = "Colour boss healthbars with EI colours?",
+		ru = "Окрашивать полоски здоровья боссов цветами EI?",
+		["zh-cn"] = "用 EI 颜色显示头目血条？",
+	},
+	hb_boss_use_ei_colours_tooltip = {
+		en = "Uses the same enemy-type healthbar colours as Enemies Improved for the base-game boss healthbars at the top of the screen.",
+		ru = "Использует те же цвета полосок здоровья по типам врагов, что и Enemies Improved, для стандартных полосок здоровья боссов в верхней части экрана.",
+		["zh-cn"] = "屏幕顶部的原版头目血条使用与 Enemies Improved 相同的敌人类型颜色。",
+	},
 	hb_endcaps_enabled = {
 		en = "Toggle endcaps on healthbars?",
 		ru = "Включить концевые заглушки на полосках здоровья?",
@@ -2909,15 +2950,50 @@ table.insert(localisations_to_add, {
 		ru = "Включает текстовое отображение различных ослаблений, наложенных на врагов.",
 		["zh-cn"] = "显示敌人身上的减益效果文本。",
 	},
+	debuff_group_by = {
+		en = "Group debuffs by",
+		ru = "Группировать ослабления по",
+		["zh-cn"] = "减益分组依据",
+	},
+	debuff_group_by_tooltip = {
+		en = "Type groups debuffs by their existing debuff type and icon. Applied Stats groups debuffs that modify the same stats together.",
+		ru = "Тип группирует ослабления по их типу и иконке. Применённые статы объединяет ослабления, которые изменяют одинаковые характеристики.",
+		["zh-cn"] = "类型：按现有减益类型和图标分组。应用属性：将修改相同属性的减益合并分组。",
+	},
+	debuff_group_by_type = {
+		en = "Type",
+		ru = "Тип",
+		["zh-cn"] = "类型",
+	},
+	debuff_group_by_applied_stats = {
+		en = "Applied Stats",
+		ru = "Применённые статы",
+		["zh-cn"] = "应用属性",
+	},
 	debuffs_abrv = {
-		en = "Abbreviate Debuff Names?",
-		ru = "Сокращать названия ослаблений?",
-		["zh-cn"] = "减益名称缩写",
+		en = "Debuff name display",
+		ru = "Отображение названий ослаблений",
+		["zh-cn"] = "减益名称显示",
 	},
 	debuffs_abrv_tooltip = {
-		en = "Should the debuff names use abbreviated (shortend) versions if available? \nIf disabled, the full text name will show - with the talent name too. e.g. 'Increased Damage Taken (Soften Them Up)' \nIf enabled, it will be shortened to just the effect e.g. '+ Damage'",
-		ru = "Использоват���� ли сокращённые версии названий ослаблений, если они доступны? При отключении показывается полное название с именем таланта (например, «Увеличенный урон (Ослабить их)»). При включении — только эффект («+ Урон»).",
-		["zh-cn"] = "开启后使用缩写（如+伤害），关闭则显示完整名称。",
+		en = "Full names: Show the full localized name. \nText abbreviation: Use a short effect name when available. \nStats only: Show the applied stat modifiers (e.g. 'D+10%%' or 'A+10%%, D+15%%')",
+		ru = "Полные названия показывают полное локализованное имя. Сокращённый текст использует короткое название эффекта, если оно есть. Только статы показывают применённые изменения характеристик, например «D+10%%» или «A+10%%, D+15%%». У ослаблений без статов показывается короткий код вместо полного названия.",
+		["zh-cn"] = "完整名称：显示完整本地化名称。文本缩写：可用时显示简短效果名。仅属性：显示应用的具体属性变化，例如“D+10%%”或“A+10%%, D+15%%”。无属性的减益会显示短代码而不是完整名称。",
+	},
+	debuffs_abrv_off = {
+		en = "Full names",
+		ru = "Полные названия",
+		["zh-cn"] = "完整名称",
+	},
+	debuffs_abrv_text = {
+		en = "Text abbreviation",
+		ru = "Сокращённый текст",
+		["zh-cn"] = "文本缩写",
+	},
+	debuffs_abrv_stats = {
+		en = "Stats only",
+		ru = "Только статы",
+		["zh-cn"] = "仅属性",
 	},
 	debuffs_combine = {
 		en = "Combine similar debuffs?",
@@ -2938,6 +3014,16 @@ table.insert(localisations_to_add, {
 		en = "Toggles fading out of the text-based debuff names after a short delay.\n\nIf this is disabled, debuff names will always show when applied.",
 		ru = "Включает затухание текстовых ��а��ваний ослаблений после короткой задержки. При отключении названия всегда видны.",
 		["zh-cn"] = "减益效果短暂显示后自动消失，关闭则持续显示。",
+	},
+	debuff_names_list = {
+		en = "Combine names into one list",
+		ru = "Объединить названия в один список",
+		["zh-cn"] = "合并名称为一个列表",
+	},
+	debuff_names_list_tooltip = {
+		en = "Shows all debuff names together in a single comma-separated list instead of separate rows.\nRequires text abbreviation or stats-only names, with stacks, icons and the duration ring disabled.",
+		ru = "Показывает все названия ослаблений в одном списке через запятую вместо отдельных строк.\nТребует сокращённых названий или только статов, а также отключённых стаков, иконок и кольца длительности.",
+		["zh-cn"] = "将所有减益名称合并为一个逗号分隔的列表，而不是逐行显示。\n需要启用文本缩写或仅属性模式，并关闭层数、图标和持续时间圆环。",
 	},
 	debuff_show_on_body = {
 		en = "Show debuffs on body of enemy?",

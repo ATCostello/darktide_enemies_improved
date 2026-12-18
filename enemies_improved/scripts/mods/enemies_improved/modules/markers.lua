@@ -40,8 +40,10 @@ mod.update_enemy_markers = function(entry, t)
 		and fs.breed_marker_toggle[breed_name] == "true_override"
 	) or (fs.breed_marker_type_enabled and fs.breed_marker_type_enabled[entry.breed_type] == "true_override")
 
+	local force_tagged = fs.force_enable_tagged and mod.tagged_units and mod.tagged_units[unit] == true
 	if
 		not marker_force_on
+		and not force_tagged
 		and (
 			(entry.is_horde and not fs.markers_horde_enable)
 			or (not entry.is_horde and not fs.markers_non_horde_enable)

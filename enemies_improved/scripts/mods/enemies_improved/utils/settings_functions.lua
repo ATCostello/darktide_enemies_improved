@@ -167,6 +167,31 @@ mod.migrate_override_settings = function()
 	if mod:get("hb_text_alignment") == "middle" then
 		mod:set("hb_text_alignment", "center")
 	end
+
+	local tagged_mode = mod:get("only_tagged_enemies_mode")
+
+	if tagged_mode ~= "off" and tagged_mode ~= "only_tagged" and tagged_mode ~= "force_enable_tagged" then
+		local legacy = mod:get("only_tagged_enemies")
+		mod:set("only_tagged_enemies_mode", legacy == true and "only_tagged" or "off")
+	end
+
+	local debuffs_abrv = mod:get("debuffs_abrv")
+
+	if type(debuffs_abrv) == "boolean" then
+		mod:set("debuffs_abrv", debuffs_abrv and "text_abrv" or "off")
+	elseif
+		debuffs_abrv ~= "off"
+		and debuffs_abrv ~= "text_abrv"
+		and debuffs_abrv ~= "stats_only"
+	then
+		mod:set("debuffs_abrv", "off")
+	end
+
+	local group_by = mod:get("debuff_group_by")
+
+	if group_by ~= "type" and group_by ~= "applied_stats" then
+		mod:set("debuff_group_by", "type")
+	end
 end
 
 local clear_group_overrides = function(enemy_type)
@@ -895,9 +920,12 @@ local CLOSING_SETTINGS_VIEWS = {
 }
 
 mod.refresh_settings_close = function()
+	if mod.remove_all_enemy_outlines then
+		mod.remove_all_enemy_outlines()
+	end
+
 	mod.clear_caches()
 	mod.build_frame_settings()
-	mod.remove_all_enemy_outlines()
 end
 
 mod:hook_safe(CLASS.UIViewHandler, "close_view", function(self, view_name, ...)

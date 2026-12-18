@@ -20,6 +20,7 @@ local math_min = math.min
 local math_max = math.max
 local next = next
 local math_floor = math.floor
+local math_sqrt = math.sqrt
 local Unit_alive = Unit.alive
 local Actor_unit = Actor.unit
 local World_physics_world = World.physics_world
@@ -87,6 +88,8 @@ local CustomNames = mod:io_dofile("enemies_improved/scripts/mods/enemies_improve
 local AnimationHandler =
 	mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/modules/animations/animationhandler")
 local HordeClusters = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/horde_clusters")
+local DebugCommands = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/debug_commands")
+DebugCommands.register()
 
 local BreedQueries = require("scripts/utilities/breed_queries")
 local minion_breeds = BreedQueries.minion_breeds_by_name()
@@ -517,6 +520,10 @@ mod.on_game_state_changed = function(state, state_name)
 		editor.close_all()
 	end
 
+	if mod.remove_all_enemy_outlines then
+		mod.remove_all_enemy_outlines()
+	end
+
 	-- empty caches
 	mod.clear_caches()
 
@@ -550,6 +557,10 @@ mod.on_unload = function()
 		mod.editor.close_all()
 	end
 
+	if mod.remove_all_enemy_outlines then
+		mod.remove_all_enemy_outlines()
+	end
+
 	mod.release_required_ui_packages()
 	mod.clear_caches()
 	mod.loaded = false
@@ -558,6 +569,10 @@ end
 mod.on_disabled = function()
 	if mod.editor then
 		mod.editor.close_all()
+	end
+
+	if mod.remove_all_enemy_outlines then
+		mod.remove_all_enemy_outlines()
 	end
 
 	mod.release_required_ui_packages()
@@ -583,6 +598,10 @@ mod.on_all_mods_loaded = function()
 	mod.migrate_override_settings()
 
 	check_selected_font()
+
+	if mod.remove_all_enemy_outlines then
+		mod.remove_all_enemy_outlines()
+	end
 
 	mod.clear_caches()
 
@@ -748,7 +767,7 @@ mod:hook_safe(CLASS.HudElementWorldMarkers, "update", function(self, dt, t)
 				mod.do_aim_raycast()
 			end
 
-			if fs.only_tagged_enemies then
+			if fs.only_tagged_enemies or fs.force_enable_tagged then
 				_tag_scan_timer = _tag_scan_timer + dt
 
 				if _tag_scan_timer >= TAG_SCAN_INTERVAL then
@@ -2024,6 +2043,31 @@ end
 -- Candidate targeting
 -----------------------------------------------------------------------
 
+local function aim_cone_contains_unit(dx, dy, feet_dz, breed, forward, forward_h, cone_tan)
+	if not forward then
+		return false
+	end
+
+	local body_half_width = 0.5
+	local body_height = 1
+
+	if breed then
+		body_half_width = breed.player_locomotion_constrain_radius or body_half_width
+		body_height = breed.base_height or body_height
+	end
+
+	local head_dz = feet_dz + body_height
+	local depth = (dx * forward.x + dy * forward.y) / forward_h
+	local lateral = (dx * forward.y - dy * forward.x) / forward_h
+	local rise = (forward.z * depth) / forward_h
+	local cone_radius = depth * cone_tan
+
+	return depth > 0
+		and math.abs(lateral) <= body_half_width + cone_radius
+		and rise >= feet_dz - cone_radius
+		and rise <= head_dz + cone_radius
+end
+
 mod.do_aim_raycast = function(candidates, candidate_count)
 	local ui_manager = Managers_ui
 	local hud = ui_manager and ui_manager:get_hud()
@@ -2045,8 +2089,8 @@ mod.do_aim_raycast = function(candidates, candidate_count)
 	local px, py, pz = cam_pos.x, cam_pos.y, cam_pos.z
 
 	local cone_fov = (fs.markers_show_only_aimed and (fs.aim_cone_angle or 16)) or 45
-	local cone_cos = math.cos(math.rad(cone_fov))
-	local cone_cos_sq = cone_cos * cone_cos
+	local cone_tan = math.tan(math.rad(cone_fov))
+	local forward_h = math_max(math_sqrt(forward.x * forward.x + forward.y * forward.y), 0.000001)
 
 	local aimed = mod.aimed_unit
 
@@ -2061,17 +2105,12 @@ mod.do_aim_raycast = function(candidates, candidate_count)
 				local dx = data.x - px
 				local dy = data.y - py
 				local dz = data.z - pz
-				local cone_dz = dz * 0.3
-
 				local dist_sq = dx * dx + dy * dy + dz * dz
-				local cone_dist_sq = dx * dx + dy * dy + cone_dz * cone_dz
 				local distance = mod.resolved_draw_distance(data.breed and data.breed.name)
 				local max_dist_sq = distance * distance
 
 				if dist_sq > 0 and dist_sq <= max_dist_sq then
-					local dot = dx * forward.x + dy * forward.y + cone_dz * forward.z
-
-					if dot > 0 and dot * dot > cone_cos_sq * cone_dist_sq then
+					if aim_cone_contains_unit(dx, dy, dz, data.breed, forward, forward_h, cone_tan) then
 						aimed[unit] = true
 					end
 				end
@@ -2092,16 +2131,11 @@ mod.do_aim_raycast = function(candidates, candidate_count)
 					local dx = pos.x - px
 					local dy = pos.y - py
 					local dz = pos.z - pz
-					local cone_dz = dz * 0.3
-
 					local dist_sq = dx * dx + dy * dy + dz * dz
-					local cone_dist_sq = dx * dx + dy * dy + cone_dz * cone_dz
 					local max_dist_sq = _get_enemy_max_dist_sq(entry)
 
 					if dist_sq > 0 and dist_sq <= max_dist_sq then
-						local dot = dx * forward.x + dy * forward.y + cone_dz * forward.z
-
-						if dot > 0 and dot * dot > cone_cos_sq * cone_dist_sq then
+						if aim_cone_contains_unit(dx, dy, dz, entry.breed, forward, forward_h, cone_tan) then
 							aimed[unit] = true
 						end
 					end
@@ -2254,8 +2288,9 @@ mod.update_enemies = function(dt, t)
 		if entry and entry.seen then
 			if is_alive(unit) then
 				local widget_active = entry._ei_widget_active ~= false
+				local force_tagged = fs.force_enable_tagged and mod.tagged_units[unit] == true or false
 
-				if fs.markers_show_only_aimed then
+				if fs.markers_show_only_aimed and not force_tagged then
 					widget_active = widget_active and mod.aimed_unit[unit]
 				end
 

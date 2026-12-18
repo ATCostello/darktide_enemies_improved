@@ -234,7 +234,7 @@ PAGE.general = function(B, S)
 	B.sub("ei_sec_visibility")
 	B.settings({
 		"draw_distance", "enable_depth_fading", "depth_fading_amount", "global_opacity", "markers_show_only_aimed","aim_cone_angle",
-		"only_tagged_enemies", "only_in_meatgrinder", "always_show_in_meatgrinder",
+		"only_tagged_enemies_mode", "only_in_meatgrinder", "always_show_in_meatgrinder",
 	})
 	B.sub("ei_sec_targeting")
 	B.settings({ "remove_tag_skull", "adjust_ads_opacity", "ads_opacity_mult" })
@@ -304,6 +304,7 @@ PAGE.healthbars = function(B, S)
 	}, HB)
 	B.sub("ei_sec_boss")
 	B.setting("hb_toggle_base_boss_healthbar")
+	B.setting("hb_boss_use_ei_colours")
 	B.setting("debuff_boss_healthbar_enable", "debuff_enable")
 	B.setting("boss_debuff_icon_size", "debuff_enable")
 	B.setting("boss_debuff_stack_font_size", "debuff_enable")
@@ -437,7 +438,7 @@ PAGE.debuffs = function(B, S)
 	B.setting(DB)
 	B.settings({
 		"debuff_dot_enable", "debuff_utility_enable", "debuff_buffs_enable", "debuff_horde_global_enable",
-		"debuff_stagger_enable", "debuff_keyword_enable",
+		"debuff_stagger_enable", "debuff_keyword_enable", "debuff_group_by",
 	}, DB)
 	B.sub("ei_sec_layout")
 	B.settings({
@@ -454,7 +455,7 @@ PAGE.debuffs = function(B, S)
 	B.setting("debuff_duration_ring_colour_rgb", "debuff_duration_ring")
 	B.sub("ei_sec_names")
 	B.setting("debuff_names", DB)
-	B.settings({ "debuffs_abrv", "debuff_names_fade", "debuff_names_font_size" }, "debuff_names")
+	B.settings({ "debuffs_abrv", "debuff_names_list", "debuff_names_fade", "debuff_names_font_size" }, "debuff_names")
 	B.sub("ei_sec_stacks")
 	B.settings({
 		"debuff_stacks_enable", "debuff_stacks_percentage_enable",

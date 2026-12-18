@@ -57,11 +57,13 @@ mod.update_enemy_healthbars = function(entry, t)
 		effective = group_state
 	end
 
-	if effective == "false_override" and not fs.force_on_in_training then
+	local force_tagged = fs.force_enable_tagged and mod.tagged_units and mod.tagged_units[unit] == true
+
+	if effective == "false_override" and not fs.force_on_in_training and not force_tagged then
 		return
 	end
 
-	if is_horde and (not fs.horde_enable and not clusters_enable) and effective ~= "true_override" then
+	if is_horde and (not fs.horde_enable and not clusters_enable) and effective ~= "true_override" and not force_tagged then
 		if not (fs.hb_show_when_debuffed and mod.unit_has_active_debuff(unit, t)) then
 			return
 		end

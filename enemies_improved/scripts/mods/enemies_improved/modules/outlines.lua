@@ -11,6 +11,8 @@ local ScriptUnit = ScriptUnit
 local Vector3 = Vector3
 local next = next
 local type = type
+local pairs = pairs
+local string_find = string.find
 local Unit_alive = Unit.alive
 local Unit_has_node = Unit.has_node
 local Unit_node = Unit.node
@@ -28,6 +30,8 @@ local _smart_tag_checked = false
 
 local _los_origin_unit = nil
 local _los_origin_node = nil
+local _forward_player_pos = Vector3(0, 0, 0)
+local _forward_enemy_pos = Vector3(0, 0, 0)
 local fs = mod.frame_settings
 
 local OUTLINE_PRIORITY = {
@@ -123,24 +127,42 @@ mod._clear_outline_caches = function()
 	_los_origin_node = nil
 end
 
+local function find_outline_index(outlines, outline_name)
+	if not outlines then
+		return nil
+	end
+
+	for i = 1, #outlines do
+		local outline = outlines[i]
+
+		if outline and outline.name == outline_name then
+			return i
+		end
+	end
+
+	return nil
+end
+
 mod.remove_outline = function(unit, outline, outline_system)
 	if not outline_system or not unit or not Unit.alive(unit) or not outline then
 		return
 	end
 
-	if unit and outline and outline_system and Unit.alive(unit) then
-		outline_system:remove_outline(unit, outline)
+	local unit_extension_data = outline_system._unit_extension_data
+
+	if not unit_extension_data then
+		return
 	end
 
-	--[[local finished = false
+	local extension = unit_extension_data[unit]
 
-	while not finished do
-		if outline_system and outline_system:has_outline(unit, outline) then
-			outline_system:remove_outline(unit, outline)
-		else
-			finished = true
-		end
-	end]]
+	if not extension or not extension.outlines then
+		return
+	end
+
+	while find_outline_index(extension.outlines, outline) do
+		outline_system:remove_outline(unit, outline)
+	end
 end
 
 mod.add_outline = function(unit, outline, outline_system)
@@ -262,6 +284,50 @@ mod.disable_enemy_outlines = function(unit, entry)
 	entry._outline_applied = false
 end
 
+local function is_mod_outline_name(outline_name)
+	if type(outline_name) ~= "string" then
+		return false
+	end
+
+	return string_find(outline_name, "enemies_", 1, true) == 1
+end
+
+mod.clear_all_mod_outlines = function()
+	local outline_system = get_outline_system()
+
+	if not outline_system or not outline_system._unit_extension_data then
+		return
+	end
+
+	local unit_extension_data = outline_system._unit_extension_data
+	local units = {}
+
+	for unit, extension in pairs(unit_extension_data) do
+		if unit and extension and extension.outlines then
+			units[#units + 1] = unit
+		end
+	end
+
+	for i = 1, #units do
+		local unit = units[i]
+
+		if Unit_alive(unit) then
+			local extension = unit_extension_data[unit]
+
+			if extension and extension.outlines then
+				for j = #extension.outlines, 1, -1 do
+					local outline = extension.outlines[j]
+					local outline_name = outline and outline.name
+
+					if is_mod_outline_name(outline_name) then
+						mod.remove_outline(unit, outline_name, outline_system)
+					end
+				end
+			end
+		end
+	end
+end
+
 mod.remove_all_enemy_outlines = function()
 	local outline_system = get_outline_system()
 	if not outline_system then
@@ -275,6 +341,8 @@ mod.remove_all_enemy_outlines = function()
 			mod.remove_stagger_outline(entry)
 		end
 	end
+
+	mod.clear_all_mod_outlines()
 end
 
 mod.pulse_enemy_outline = function(entry)
@@ -539,8 +607,8 @@ mod.get_forward_dot = function(player_unit, enemy_unit, forward)
 	--local forward = Quaternion.forward(Unit.local_rotation(player_unit, 1))
 
 	-- Positions
-	local player_pos = POSITION_LOOKUP[player_unit]
-	local enemy_pos = POSITION_LOOKUP[enemy_unit]
+	local player_pos = Unit_world_position(player_unit, 1, _forward_player_pos)
+	local enemy_pos = Unit_world_position(enemy_unit, 1, _forward_enemy_pos)
 
 	if not player_pos or not enemy_pos then
 		return 0

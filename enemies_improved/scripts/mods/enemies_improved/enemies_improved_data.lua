@@ -840,10 +840,15 @@ table.insert(mod.settings_widgets, {
 			tooltip = "aim_cone_angle_tooltip",
 		},
 		{
-			setting_id = "only_tagged_enemies",
-			type = "checkbox",
-			default_value = false,
-			tooltip = "only_tagged_enemies_tooltip",
+			setting_id = "only_tagged_enemies_mode",
+			type = "dropdown",
+			default_value = "off",
+			tooltip = "only_tagged_enemies_mode_tooltip",
+			options = {
+				{ text = "only_tagged_enemies_mode_off", value = "off" },
+				{ text = "only_tagged_enemies_mode_only_tagged", value = "only_tagged" },
+				{ text = "only_tagged_enemies_mode_force_enable_tagged", value = "force_enable_tagged" },
+			},
 		},
 		{
 			setting_id = "remove_tag_skull",
@@ -1889,6 +1894,12 @@ table.insert(mod.settings_widgets, {
 			tooltip = "hb_toggle_base_boss_healthbar_tooltip",
 		},
 		{
+			setting_id = "hb_boss_use_ei_colours",
+			type = "checkbox",
+			default_value = false,
+			tooltip = "hb_boss_use_ei_colours_tooltip",
+		},
+		{
 			setting_id = "healthbar_only_in_meatgrinder",
 			type = "checkbox",
 			default_value = false,
@@ -2865,10 +2876,31 @@ table.insert(mod.settings_widgets, {
 			tooltip = "debuff_names_tooltip",
 		},
 		{
+			setting_id = "debuff_group_by",
+			type = "dropdown",
+			default_value = "type",
+			tooltip = "debuff_group_by_tooltip",
+			options = {
+				{ text = "debuff_group_by_type", value = "type" },
+				{ text = "debuff_group_by_applied_stats", value = "applied_stats" },
+			},
+		},
+		{
 			setting_id = "debuffs_abrv",
-			type = "checkbox",
-			default_value = true,
+			type = "dropdown",
+			default_value = "off",
 			tooltip = "debuffs_abrv_tooltip",
+			options = {
+				{ text = "debuffs_abrv_off", value = "off" },
+				{ text = "debuffs_abrv_text", value = "text_abrv" },
+				{ text = "debuffs_abrv_stats", value = "stats_only" },
+			},
+		},
+		{
+			setting_id = "debuff_names_list",
+			type = "checkbox",
+			default_value = false,
+			tooltip = "debuff_names_list_tooltip",
 		},
 		{
 			setting_id = "debuff_names_fade",

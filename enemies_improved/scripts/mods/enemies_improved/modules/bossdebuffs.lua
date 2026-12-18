@@ -4,16 +4,15 @@ local UIWidget = require("scripts/managers/ui/ui_widget")
 local DebuffDurationRing = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/debuff_duration_ring")
 local get_buff_duration_progress = DebuffDurationRing and DebuffDurationRing.get_progress
 local LINKED_KEYWORD_TIMING = DebuffDurationRing and DebuffDurationRing.linked_keyword_timing
+local DebuffStats = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/debuff_stats")
+local DebuffNames = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/debuff_names")
+local HealthbarColours = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/healthbar_colours")
 local ScriptUnit_has_extension = ScriptUnit.has_extension
 local ScriptUnit_extension = ScriptUnit.extension
-local BuffSettings = require("scripts/settings/buff/buff_settings")
-local stat_buff_types = BuffSettings.stat_buff_types
-
 local table_sort = table.sort
 local math_min = math.min
 local math_max = math.max
 local math_lerp = math.lerp
-local math_floor = math.floor
 local next = next
 local Managers = Managers
 
@@ -27,36 +26,6 @@ local NAME_TOTAL = NAME_FADE_IN + NAME_VISIBLE + NAME_FADE_OUT
 local pool = {}
 
 local fs = mod.frame_settings
-
-local function calc_stack_buff_percentage(val, stacks, stat_name)
-	local stat_buff_type = stat_buff_types[stat_name]
-	local perc = 0
-	if stat_buff_type == "multiplicative_multiplier" then
-		perc = (val ^ stacks - 1) * 100
-	elseif stat_buff_type == "additive_multiplier" then
-		perc = (val * stacks) * 100
-	end
-	local nearest = math_floor((perc + 5) / 10) * 10
-	if math.abs(perc - nearest) <= 1 then
-		perc = nearest
-	end
-	return math_floor(perc * 10 + 0.5) * 0.1
-end
-
-local function best_stat_buff_percentage(stat_buffs, stacks)
-	local best = nil
-	for stat_name, val in next, stat_buffs do
-		if stat_name and val then
-			local perc = calc_stack_buff_percentage(val, stacks, stat_name)
-			if perc ~= 0 then
-				if not best or math.abs(perc) > math.abs(best) then
-					best = perc
-				end
-			end
-		end
-	end
-	return best
-end
 
 local function find_dauntless_banner_unit(template_context)
 	local owner_unit = template_context.owner_unit
@@ -125,54 +94,6 @@ local function resolve_conditional_switch_stat_buffs(buff, template)
 	return switch_stat_buffs[index]
 end
 
-local function collect_source_contributions(entry)
-	local contributions = {}
-	if entry.stat_buffs then
-		for stat_name, val in pairs(entry.stat_buffs) do
-			if stat_name and val then
-				local stat_buff_type = stat_buff_types[stat_name]
-				local effective_stacks = math.min(entry.stacks or 1, entry.max_stacks or math.huge)
-				if stat_buff_type == "multiplicative_multiplier" then
-					contributions[stat_name] = (contributions[stat_name] or 1) * (val ^ effective_stacks)
-				elseif stat_buff_type == "additive_multiplier" then
-					contributions[stat_name] = (contributions[stat_name] or 0) + val * effective_stacks
-				end
-			end
-		end
-	end
-	if entry.conditional_stat_buffs then
-		for stat_name, val in pairs(entry.conditional_stat_buffs) do
-			if stat_name and val then
-				local stat_buff_type = stat_buff_types[stat_name]
-				local effective_stacks = math.min(entry.stacks or 1, entry.max_stacks or math.huge)
-				if stat_buff_type == "multiplicative_multiplier" then
-					contributions[stat_name] = (contributions[stat_name] or 1) * (val ^ effective_stacks)
-				elseif stat_buff_type == "additive_multiplier" then
-					contributions[stat_name] = (contributions[stat_name] or 0) + val * effective_stacks
-				end
-			end
-		end
-	end
-	return contributions
-end
-
-local function merge_source_contributions(aggregate, entry)
-	local contributions = collect_source_contributions(entry)
-	local rep_stat, rep_value
-	for stat_name, value in pairs(contributions) do
-		if not rep_stat or math.abs(value) > math.abs(rep_value) then
-			rep_stat, rep_value = stat_name, value
-		end
-	end
-	if rep_stat and rep_value then
-		if stat_buff_types[rep_stat] == "multiplicative_multiplier" then
-			aggregate[rep_stat] = (aggregate[rep_stat] or 1) * rep_value
-		else
-			aggregate[rep_stat] = (aggregate[rep_stat] or 0) + rep_value
-		end
-	end
-end
-
 local function create_boss_debuff_widget_definition(group_index, x_offset, y_offset)
 	local passes = {}
 	local content = {}
@@ -192,6 +113,7 @@ local function create_boss_debuff_widget_definition(group_index, x_offset, y_off
 		local ring_id = "debuff_duration_ring_" .. i
 		local stack_text_id = "stack_counter_" .. i
 		local name_text_id = "debuff_name_" .. i
+		local name_slot = i
 		local row_offset_y = base_y + ((i - 1) * row_step)
 		local ring_size = icon_sz + 6 * ts
 		local ring_gap = (ring_size - icon_sz) * 0.5
@@ -296,7 +218,16 @@ local function create_boss_debuff_widget_definition(group_index, x_offset, y_off
 			value_id = name_text_id,
 			visibility_function = function(content, style)
 				local v = content[name_text_id]
-				return v ~= nil and v ~= ""
+
+				if v == nil or v == "" then
+					return false
+				end
+
+				if fs.debuff_names_list then
+					return (fs.split_debuff_types and name_slot == 2) or name_slot == 1
+				end
+
+				return true
 			end,
 		}
 		style[name_text_id] = {
@@ -575,12 +506,19 @@ local function scan_boss_debuffs(unit, widget)
 	end
 
 	for i = active_count + 1, #active do
-		pool[#pool + 1] = active[i]
+		local pooled_entry = active[i]
+
+		DebuffStats.reset_entry(pooled_entry)
+		pool[#pool + 1] = pooled_entry
 		active[i] = nil
 	end
 
+	for i = 1, active_count do
+		DebuffStats.cache_stats(active[i])
+	end
+
 	-- Combine same-type debuffs
-	if fs.debuffs_combine and active_count > 1 then
+	if (fs.debuffs_combine or fs.debuff_group_by == "applied_stats") and active_count > 1 then
 		local combined_count = 0
 		local combined = widget._combined or {}
 		local grouped_dot_map = widget._grouped_dot or {}
@@ -603,15 +541,16 @@ local function scan_boss_debuffs(unit, widget)
 					and mod.debuff_styles[mod.debuffs[name].group]
 					and mod.debuff_styles[mod.debuffs[name].group].icon
 				or nil
-			local debuff_type = entry.type
-
 			icon = icon or name
+			local debuff_type = entry.type
+			local group_key = DebuffStats.group_key(entry, icon)
+
 			local existing
 
 			if debuff_type == "dot" then
-				existing = grouped_dot_map[icon]
+				existing = grouped_dot_map[group_key]
 			elseif debuff_type == "utility" or debuff_type == "buff" then
-				existing = grouped_utility_map[icon]
+				existing = grouped_utility_map[group_key]
 			end
 
 			if existing then
@@ -639,8 +578,10 @@ local function scan_boss_debuffs(unit, widget)
 					end
 				end
 
+				existing._stats = existing._stats or {}
+				DebuffStats.add_entry(existing._stats, entry, false)
 				existing._stat_contributions = existing._stat_contributions or {}
-				merge_source_contributions(existing._stat_contributions, entry)
+				DebuffStats.add_entry(existing._stat_contributions, entry, true)
 			else
 				combined_count = combined_count + 1
 				local new_entry = {
@@ -655,13 +596,15 @@ local function scan_boss_debuffs(unit, widget)
 					combined = true,
 					type = debuff_type,
 				}
+				new_entry._stats = {}
+				DebuffStats.add_entry(new_entry._stats, entry, false)
 				new_entry._stat_contributions = {}
-				merge_source_contributions(new_entry._stat_contributions, entry)
+				DebuffStats.add_entry(new_entry._stat_contributions, entry, true)
 				combined[combined_count] = new_entry
 				if debuff_type == "dot" then
-					grouped_dot_map[icon] = new_entry
+					grouped_dot_map[group_key] = new_entry
 				elseif debuff_type == "utility" or debuff_type == "buff" then
-					grouped_utility_map[icon] = new_entry
+					grouped_utility_map[group_key] = new_entry
 				end
 			end
 		end
@@ -704,6 +647,67 @@ local function update_debuff_display(dt, t, widget)
 	local y_shift = widget._y_shift or 0
 	local ts = fs.text_scale or 1
 	local split_gap = 34 * ts
+
+	if fs.debuff_names_list then
+		local first_text, second_text = DebuffNames.build_lists(active, active_count, fs.split_debuff_types)
+
+		for i = 1, MAX_ROWS do
+			content["debuff_icon_" .. i] = nil
+			content["stack_counter_" .. i] = ""
+			content["debuff_name_" .. i] = ""
+
+			local ring_style = style["debuff_duration_ring_" .. i]
+
+			if ring_style then
+				ring_style.progress = 0
+			end
+		end
+
+		local name_anchor_style = style.debuff_name_1
+		local shared_x = (name_anchor_style and name_anchor_style.default_offset[1])
+			or (BOSS_DEBUFF_X_START + 35 + x_shift)
+		local shared_alignment = "left"
+		local shared_text_alignment = "left"
+
+		local function position_list(slot, list_text, y_base)
+			if list_text == "" then
+				return
+			end
+
+			local list_style = style["debuff_name_" .. slot]
+
+			if not list_style then
+				return
+			end
+
+			list_style.default_font_size = list_style.default_font_size or 13 * ts
+			list_style.default_size[1] = list_style.default_size[1] or 110
+			list_style.default_size[2] = list_style.default_size[2] or 22
+			list_style.font_size = list_style.default_font_size
+			list_style.size[1] = list_style.default_size[1]
+			list_style.size[2] = list_style.default_size[2]
+			list_style.default_offset[1] = shared_x
+			list_style.default_offset[2] = y_base
+			list_style.offset[1] = shared_x
+			list_style.offset[2] = y_base
+			list_style.horizontal_alignment = shared_alignment
+			list_style.text_horizontal_alignment = shared_text_alignment
+			list_style.truncated = true
+			list_style.max_lines = 1
+		end
+
+		if fs.split_debuff_types then
+			content.debuff_name_1 = first_text
+			content.debuff_name_2 = second_text
+			position_list(1, first_text, y_shift - split_gap)
+			position_list(2, second_text, y_shift + split_gap)
+		else
+			content.debuff_name_1 = first_text
+			position_list(1, first_text, y_shift)
+		end
+
+		return
+	end
 
 	for index = 1, active_count do
 		local debuff = active[index]
@@ -980,31 +984,12 @@ local function update_debuff_display(dt, t, widget)
 				-- Percentage calculation
 				local stack_buff_percentage = ""
 
-				if debuff.combined and debuff._stat_contributions then
-					local total_perc = 0
-					for stat_name, contrib in pairs(debuff._stat_contributions) do
-						if stat_name and contrib then
-							local stat_buff_type = stat_buff_types[stat_name]
-							local raw = 0
-							if stat_buff_type == "multiplicative_multiplier" then
-								raw = (contrib - 1) * 100
-							elseif stat_buff_type == "additive_multiplier" then
-								raw = contrib * 100
-							end
-							local nearest = math_floor((raw + 5) / 10) * 10
-							if math.abs(raw - nearest) <= 1 then
-								raw = nearest
-							end
-							total_perc = total_perc + math_floor(raw * 10 + 0.5) * 0.1
-						end
-					end
-					if total_perc ~= 0 then
-						stack_buff_percentage = total_perc
-					end
+				if debuff.combined then
+					stack_buff_percentage = DebuffStats.combined_percentage(debuff) or ""
 				elseif stat_buffs then
-					stack_buff_percentage = best_stat_buff_percentage(stat_buffs, stacks) or ""
+					stack_buff_percentage = DebuffStats.best_percentage(stat_buffs, stacks) or ""
 				elseif conditional_stat_buffs then
-					stack_buff_percentage = best_stat_buff_percentage(conditional_stat_buffs, stacks) or ""
+					stack_buff_percentage = DebuffStats.best_percentage(conditional_stat_buffs, stacks) or ""
 				end
 
 				local stack_str = ""
@@ -1030,15 +1015,21 @@ local function update_debuff_display(dt, t, widget)
 				elseif fs.debuff_names then
 					if state.name_visible then
 						local loc = ""
-						if fs.debuffs_abrv then
+						if fs.debuffs_abrv == "text_abrv" then
 							loc = mod.custom_localize(name .. "_abrv")
+						elseif fs.debuffs_abrv == "stats_only" then
+							loc = DebuffStats.format_stats(debuff)
 						else
 							loc = mod.custom_localize(name)
 						end
 						if loc == "" or loc == nil or string.starts(tostring(loc), "<") then
-							loc = mod.custom_localize(name)
+							if fs.debuffs_abrv == "stats_only" then
+								loc = DebuffStats.short_name(name)
+							else
+								loc = mod.custom_localize(name)
+							end
 						end
-						if debuff.combined then
+						if debuff.combined and fs.debuffs_abrv ~= "stats_only" then
 							loc = string.gsub(loc, "%s*%b()%s*", "")
 							loc = string.gsub(loc, "%s+$", "")
 						end
@@ -1212,6 +1203,120 @@ local function clear_boss_debuff_widget(widget)
 	widget._grouped_util = {}
 end
 
+local boss_bar_recolour_ids = { "bar", "ghost" }
+local boss_bar_capture_ids = { "bar", "ghost", "max", "background" }
+local boss_bar_base_colours = {}
+local boss_bar_applied_groups = {}
+
+local function copy_colour(colour)
+	if type(colour) ~= "table" then
+		return { 255, 255, 255, 255 }
+	end
+
+	return { colour[1] or 255, colour[2] or 255, colour[3] or 255, colour[4] or 255 }
+end
+
+local function set_style_colour(style, colour, preserve_alpha)
+	if not style or not colour or type(style.color) ~= "table" then
+		return
+	end
+
+	local new_colour = copy_colour(colour)
+
+	if preserve_alpha then
+		new_colour[1] = style.color[1]
+	end
+
+	style.color = new_colour
+end
+
+local function capture_widget_colours(widget)
+	local colours = {}
+
+	if not widget or not widget.style then
+		return colours
+	end
+
+	for i = 1, #boss_bar_capture_ids do
+		local style_id = boss_bar_capture_ids[i]
+		local style = widget.style[style_id]
+
+		if style and type(style.color) == "table" then
+			colours[style_id] = copy_colour(style.color)
+		end
+	end
+
+	return colours
+end
+
+local function capture_boss_bar_colours(widget_group, group_index)
+	if not widget_group or boss_bar_base_colours[group_index] then
+		return
+	end
+
+	boss_bar_base_colours[group_index] = {
+		health = capture_widget_colours(widget_group.health),
+		toughness = capture_widget_colours(widget_group.toughness),
+	}
+end
+
+local function restore_boss_bar_colours(widget_group, group_index)
+	if not widget_group or not boss_bar_applied_groups[group_index] then
+		return
+	end
+
+	local base = boss_bar_base_colours[group_index]
+
+	if not base then
+		boss_bar_applied_groups[group_index] = nil
+		return
+	end
+
+	local widgets = {
+		health = widget_group.health,
+		toughness = widget_group.toughness,
+	}
+
+	for widget_name, widget in pairs(widgets) do
+		local saved = base[widget_name]
+
+		if widget and widget.style and saved then
+			for i = 1, #boss_bar_capture_ids do
+				local style_id = boss_bar_capture_ids[i]
+				local style = widget.style[style_id]
+				local colour = saved[style_id]
+
+				if style and colour then
+					style.color = copy_colour(colour)
+				end
+			end
+		end
+	end
+
+	boss_bar_applied_groups[group_index] = nil
+end
+
+local function apply_boss_bar_colours(widget_group, unit, group_index)
+	local widget = widget_group and widget_group.health
+
+	if not widget or not widget.style or not unit or not Unit.alive(unit) then
+		return
+	end
+
+	local colour = HealthbarColours.resolve(unit)
+
+	if not colour then
+		return
+	end
+
+	for i = 1, #boss_bar_recolour_ids do
+		local style_id = boss_bar_recolour_ids[i]
+		set_style_colour(widget.style[style_id], colour, style_id == "ghost")
+	end
+
+	boss_bar_applied_groups[group_index] = true
+end
+
 -- Hooks
 mod:hook_safe("HudElementBossHealth", "init", function(self, parent, draw_layer, start_scale)
 	local groups = self._widget_groups
@@ -1219,9 +1324,17 @@ mod:hook_safe("HudElementBossHealth", "init", function(self, parent, draw_layer,
 		return
 	end
 
+	for group_index in next, boss_bar_base_colours do
+		boss_bar_base_colours[group_index] = nil
+	end
+	for group_index in next, boss_bar_applied_groups do
+		boss_bar_applied_groups[group_index] = nil
+	end
+
 	-- apply offsets and debuffs
 	for i = 1, #groups do
 		if groups[i] then
+			capture_boss_bar_colours(groups[i], i)
 			ensure_boss_debuff_widget(self, groups[i], i)
 		end
 	end
@@ -1239,11 +1352,33 @@ mod:hook_safe("HudElementBossHealth", "update", function(self, dt, t, ui_rendere
 		return
 	end
 
+	for i = 1, #widget_groups do
+		capture_boss_bar_colours(widget_groups[i], i)
+	end
+
+	local use_ei_colours = fs.hb_boss_use_ei_colours == true
+	local colour_occupied = {}
 	local enabled = fs.debuff_boss_healthbar_enable and fs.debuff_enable and self._is_active
 	local active_targets_array = self._active_targets_array or {}
 	local num_active_targets = #active_targets_array
 	local num_health_bars_to_update = enabled and math.min(num_active_targets, self._max_health_bars or 2) or 0
 	local occupied = {}
+
+	if use_ei_colours then
+		local num_bars = math.min(num_active_targets, self._max_health_bars or 2)
+
+		for i = 1, num_bars do
+			local widget_group_index = num_active_targets > 1 and i + 1 or i
+			local widget_group = widget_groups[widget_group_index]
+			local target = active_targets_array[i]
+			local unit = target and target.unit
+
+			if widget_group and unit and Unit.alive(unit) then
+				colour_occupied[widget_group_index] = true
+				apply_boss_bar_colours(widget_group, unit, widget_group_index)
+			end
+		end
+	end
 
 	for i = 1, num_health_bars_to_update do
 		local widget_group_index = num_active_targets > 1 and i + 1 or i
@@ -1278,6 +1413,14 @@ mod:hook_safe("HudElementBossHealth", "update", function(self, dt, t, ui_rendere
 			clear_boss_debuff_widget(widget_groups[i].boss_debuff)
 		end
 	end
+
+	for i = 1, #widget_groups do
+		local widget_group = widget_groups[i]
+
+		if not use_ei_colours or not colour_occupied[i] then
+			restore_boss_bar_colours(widget_group, i)
+		end
+	end
 end)
 
 mod:hook_safe("HudElementBossHealth", "event_boss_encounter_end", function(self, unit, boss_extension)
@@ -1296,8 +1439,11 @@ mod:hook_safe("HudElementBossHealth", "event_boss_encounter_end", function(self,
 	end
 
 	for i = 1, #widget_groups do
-		if not occupied[i] and widget_groups[i] then
-			clear_boss_debuff_widget(widget_groups[i].boss_debuff)
+		local widget_group = widget_groups[i]
+
+		if widget_group and not occupied[i] then
+			clear_boss_debuff_widget(widget_group.boss_debuff)
+			restore_boss_bar_colours(widget_group, i)
 		end
 	end
 end)

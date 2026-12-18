@@ -275,11 +275,13 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 
 	local aimed_filter = fs.markers_show_only_aimed
 	local tagged_filter = fs.only_tagged_enemies
+	local is_tagged = mod.tagged_units[unit] == true
+	local force_tagged = fs.force_enable_tagged and is_tagged or false
 
-	local is_aimed = not aimed_filter or mod.aimed_unit[unit]
-	local is_tagged = not tagged_filter or mod.tagged_units[unit]
+	local is_aimed = force_tagged or not aimed_filter or mod.aimed_unit[unit]
+	local passes_tag_filter = force_tagged or (not tagged_filter) or is_tagged
 
-	local passes_visibility_filters = is_aimed and is_tagged
+	local passes_visibility_filters = is_aimed and passes_tag_filter
 
 	local saved_next_update = widget._next_update
 	local saved_draw = marker.draw
@@ -347,7 +349,11 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 
 	if individual_state == "true_override" or type_state == "true_override" then
 		debuffs_enabled = true
-	elseif (individual_state == "false_override" or type_state == "false_override") and not fs.force_on_in_training then
+	elseif
+		(individual_state == "false_override" or type_state == "false_override")
+		and not fs.force_on_in_training
+		and not (fs.force_enable_tagged and is_tagged)
+	then
 		debuffs_enabled = false
 	end
 

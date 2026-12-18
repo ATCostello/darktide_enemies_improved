@@ -6,6 +6,7 @@ local UIRenderer = require("scripts/managers/ui/ui_renderer")
 local UIFontSettings = require("scripts/managers/ui/ui_font_settings")
 local UIWidget = require("scripts/managers/ui/ui_widget")
 local BreedQueries = require("scripts/utilities/breed_queries")
+local StimPool = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/stimm_pool")
 local minion_breeds = BreedQueries.minion_breeds_by_name()
 local breed_category_cache = {}
 
@@ -139,6 +140,7 @@ mod.latest_damaged_enemies_set = mod.latest_damaged_enemies_set or {}
 
 local function healthbar_enabled_for(unit, breed, breed_type, t)
 	local enemy_individual = breed and breed.name
+	local force_tagged = fs.force_enable_tagged and mod.tagged_units and mod.tagged_units[unit] == true
 
 	local individual_state = enemy_individual
 		and fs.breed_healthbar_force
@@ -151,7 +153,7 @@ local function healthbar_enabled_for(unit, breed, breed_type, t)
 		effective = group_state
 	end
 
-	if effective == "false_override" and not fs.force_on_in_training then
+	if effective == "false_override" and not fs.force_on_in_training and not force_tagged then
 		return false
 	end
 
@@ -164,7 +166,7 @@ local function healthbar_enabled_for(unit, breed, breed_type, t)
 
 		local in_horde_cluster = cluster and fs.horde_clusters_enable and fs.healthbar_enable
 
-		if not fs.horde_enable and not in_horde_cluster and effective ~= "true_override" and not debuffed then
+		if not fs.horde_enable and not in_horde_cluster and effective ~= "true_override" and not debuffed and not force_tagged then
 			return false
 		end
 	end
@@ -1181,6 +1183,8 @@ template.on_enter = function(widget, marker, template)
 	content.hb_built = false
 	content.draw_hb = false
 	content.dead = false
+	content.stimm_start_fraction = 0
+	content.stimm_fraction = 0
 
 	content.damage_taken = 0
 	content.dps_damage = 0
@@ -1394,6 +1398,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	content.breed = breed
 
 	local breed_type = content._breed_type or "enemy"
+	local force_tagged = fs.force_enable_tagged and mod.tagged_units and mod.tagged_units[unit] == true or false
 
 	local group_state = fs.breed_type_healthbar_enabled[breed_type]
 	local enemy_individual = breed and breed.name
@@ -1404,7 +1409,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 		effective = group_state
 	end
 
-	if effective == "false_override" and not fs.force_on_in_training then
+	if effective == "false_override" and not fs.force_on_in_training and not force_tagged then
 		content.draw_hb = false
 	end
 
@@ -1498,6 +1503,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 
 	if cluster and fs.horde_clusters_enable and fs.healthbar_enable then
 		in_horde_cluster = true
+		local cluster_stimm_pool = 0
 
 		if cluster.rep_unit ~= unit then
 			content.draw_hb = false
@@ -1533,12 +1539,15 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 						if he:max_health() then
 							total_max_instant = total_max_instant + (he:max_health() or 0)
 						end
+
+						cluster_stimm_pool = cluster_stimm_pool + StimPool.get_pool(u, t)
 					end
 				end
 			end
 
 			content._cluster_cached_current = total_current
 			content._cluster_cached_max = total_max_instant
+			content._cluster_cached_stimm = cluster_stimm_pool
 		end
 
 		local total_current = content._cluster_cached_current or 0
@@ -1839,6 +1848,15 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	-- Health bar / ghost / toughness
 	-------------------------------------------------------------------
 
+	local stimm_pool = in_horde_cluster and (content._cluster_cached_stimm or 0) or StimPool.get_pool(unit, t)
+	local stimm_fraction = 0
+
+	if stimm_pool > 0 and health_max > 0 then
+		stimm_fraction = math_clamp(stimm_pool / health_max, 0, 1)
+	end
+
+	content.stimm_start_fraction = 0
+	content.stimm_fraction = stimm_fraction
 	content.health_fraction = health_fraction
 	content.health_ghost_fraction = health_ghost_fraction
 	content.toughness_fraction = toughness_fraction
@@ -1887,6 +1905,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 		end
 
 		local forced_on = effective == "true_override"
+			or force_tagged
 			or (fs.hb_show_when_debuffed and mod.unit_has_active_debuff(unit, t))
 
 		if not forced_on then
@@ -1911,6 +1930,9 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 		if fs.breed_healthbar_always_show and fs.breed_healthbar_always_show[enemy_individual] then
 			skip_hide_after_no_damage = true
 		end
+		if force_tagged then
+			skip_hide_after_no_damage = true
+		end
 	end
 
 	if not skip_hide_after_no_damage then
@@ -1929,7 +1951,7 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 
 	if fs.hb_damage_show_only_latest then
 		local latest_set = mod.latest_damaged_enemies_set
-		if latest_set and latest_set[unit] then
+		if force_tagged or (latest_set and latest_set[unit]) then
 			if is_alive and healthbar_enabled_for(unit, breed, breed_type, t) then
 				content.draw_hb = true
 			else
@@ -1959,6 +1981,7 @@ mod._cleanup_unit_health_data = function(unit)
 	previous_damage_taken[unit] = nil
 	last_damaged_time[unit] = nil
 	peak_cluster_max_by_rep[unit] = nil
+	StimPool.clear(unit)
 
 	if mod.hit_positions then
 		mod.hit_positions[unit] = nil

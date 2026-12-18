@@ -273,6 +273,81 @@ local _create_definition = function(template, scenegraph_id)
 			end,
 		},
 		{
+			pass_type = "texture",
+			value = "content/ui/materials/hud/backgrounds/boss_toughness_fill",
+			style_id = "current_stimm",
+			style = {
+				horizontal_alignment = "left",
+				vertical_alignment = "center",
+				offset = { bar_offset[1], bar_offset[2], 4 },
+				default_offset = { bar_offset[1], bar_offset[2], 4 },
+				size = { bar_width, bar_height },
+				default_size = { bar_width, bar_height },
+				color = { 180, 80, 220, 80 },
+				default_alpha = 180,
+			},
+			change_function = function(content, style)
+				local start_fraction = content.stimm_start_fraction or 0
+				local end_fraction = content.stimm_fraction or 0
+				local scaled_bar_width = content.scaled_bar_width or 0
+				local scale = content.scale or 1
+				local scaled_bar_height = content.scaled_bar_height or bar_height * scale
+
+				style.size[1] = math.max(end_fraction - start_fraction, 0) * scaled_bar_width
+				style.size[2] = scaled_bar_height
+				style.offset[1] = -scaled_bar_width * 0.5 + scaled_bar_width * start_fraction
+			end,
+			visibility_function = function(content)
+				if
+					(content.draw_hb == nil or content.draw_hb == true)
+					and fs.hb_enable_bar
+					and content.hb_built
+					and (content.stimm_fraction or 0) > (content.stimm_start_fraction or 0)
+				then
+					return true
+				else
+					return false
+				end
+			end,
+		},
+		{
+			pass_type = "rect",
+			style_id = "current_stimm_end",
+			style = {
+				horizontal_alignment = "left",
+				vertical_alignment = "center",
+				offset = { bar_offset[1], bar_offset[2], 5 },
+				default_offset = { bar_offset[1], bar_offset[2], 5 },
+				size = { 2, bar_height },
+				default_size = { 2, bar_height },
+				color = { 225, 80, 220, 80 },
+				default_alpha = 225,
+			},
+			change_function = function(content, style)
+				local end_fraction = content.stimm_fraction or 0
+				local scaled_bar_width = content.scaled_bar_width or 0
+				local scale = content.scale or 1
+				local scaled_bar_height = content.scaled_bar_height or style.default_size[2]
+
+				style.offset[1] = -scaled_bar_width * 0.5 + scaled_bar_width * end_fraction
+				style.size[2] = scaled_bar_height
+				style.size[1] = 2 * scale
+			end,
+			visibility_function = function(content)
+				if
+					(content.draw_hb == nil or content.draw_hb == true)
+					and fs.hb_enable_bar
+					and fs.hb_endcaps_enabled
+					and content.hb_built
+					and (content.stimm_fraction or 0) > (content.stimm_start_fraction or 0)
+				then
+					return true
+				else
+					return false
+				end
+			end,
+		},
+		{
 			pass_type = "texture_uv",
 			value = "content/ui/materials/bars/heavy/frame_effect_electric", --boss_health_fill, boss_toughness_fill
 			style_id = "current_toughness_electric2",

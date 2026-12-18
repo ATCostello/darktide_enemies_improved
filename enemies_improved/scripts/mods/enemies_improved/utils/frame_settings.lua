@@ -258,7 +258,18 @@ mod.build_frame_settings = function(dt)
 	fs.marker_display_option = mod:get("marker_display_option")
 	fs.markers_show_only_aimed = mod:get("markers_show_only_aimed")
 	fs.aim_cone_angle = mod:get("aim_cone_angle") or 8
-	fs.only_tagged_enemies = mod:get("only_tagged_enemies")
+	local tagged_mode = mod:get("only_tagged_enemies_mode")
+	if not tagged_mode then
+		local legacy = mod:get("only_tagged_enemies")
+		if legacy == true then
+			tagged_mode = "only_tagged"
+		else
+			tagged_mode = "off"
+		end
+	end
+	fs.only_tagged_enemies_mode = tagged_mode
+	fs.only_tagged_enemies = tagged_mode == "only_tagged"
+	fs.force_enable_tagged = tagged_mode == "force_enable_tagged"
 
 	-- HEALTHBARS
 	fs.healthbar_enable = mod:get("healthbar_enable")
@@ -358,6 +369,7 @@ mod.build_frame_settings = function(dt)
 	fs.damage_number_weakspot_colour = ensure_array(fs.damage_number_weakspot_colour, 255, r_ws, g_ws, b_ws)
 
 	fs.hb_toggle_base_boss_healthbar = mod:get("hb_toggle_base_boss_healthbar")
+	fs.hb_boss_use_ei_colours = mod:get("hb_boss_use_ei_colours")
 	fs.healthbar_only_in_meatgrinder = mod:get("healthbar_only_in_meatgrinder")
 	fs.hb_endcaps_enabled = mod:get("hb_endcaps_enabled")
 	fs.healthbar_colour_preset = mod:get("healthbar_colour_preset")
@@ -455,7 +467,19 @@ mod.build_frame_settings = function(dt)
 	fs.debuff_names_fade = mod:get("debuff_names_fade")
 	fs.debuff_horde_global_enable = mod:get("debuff_horde_global_enable")
 	fs.debuff_show_on_body = mod:get("debuff_show_on_body")
-	fs.debuffs_abrv = mod:get("debuffs_abrv")
+	local debuffs_abrv = mod:get("debuffs_abrv")
+
+	if debuffs_abrv ~= "off" and debuffs_abrv ~= "text_abrv" and debuffs_abrv ~= "stats_only" then
+		debuffs_abrv = "off"
+	end
+
+	fs.debuffs_abrv = debuffs_abrv
+	fs.debuff_group_by = mod:get("debuff_group_by")
+
+	if fs.debuff_group_by ~= "type" and fs.debuff_group_by ~= "applied_stats" then
+		fs.debuff_group_by = "type"
+	end
+
 	fs.debuffs_combine = mod:get("debuffs_combine")
 	fs.split_debuff_types = mod:get("split_debuff_types")
 	fs.debuff_icons = mod:get("debuff_icons")
@@ -483,6 +507,13 @@ mod.build_frame_settings = function(dt)
 	fs.debuff_names_font_size = mod:get("debuff_names_font_size") or 16
 	fs.boss_debuff_stack_font_size = mod:get("boss_debuff_stack_font_size") or 14
 	fs.boss_debuff_icon_size = mod:get("boss_debuff_icon_size") or 1
+	fs.debuff_names_list = mod:get("debuff_names_list")
+		and fs.debuff_names
+		and (debuffs_abrv == "text_abrv" or debuffs_abrv == "stats_only")
+		and not fs.debuff_icons
+		and not fs.debuff_duration_ring
+		and not fs.debuff_stacks_enable
+		and not fs.debuff_stacks_percentage_enable
 
 	local r = mod:get("debuff_max_stacks_colour_R")
 	local g = mod:get("debuff_max_stacks_colour_G")

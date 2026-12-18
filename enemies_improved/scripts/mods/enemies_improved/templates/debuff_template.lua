@@ -3,12 +3,12 @@ local mod = get_mod("enemies_improved")
 local UIFontSettings = require("scripts/managers/ui/ui_font_settings")
 local UIWidget = require("scripts/managers/ui/ui_widget")
 local template = {}
-local BuffSettings = require("scripts/settings/buff/buff_settings")
-local stat_buff_types = BuffSettings.stat_buff_types
 local MinionState = require("scripts/utilities/minion_state")
 local DebuffDurationRing = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/debuff_duration_ring")
 local get_buff_duration_progress = DebuffDurationRing and DebuffDurationRing.get_progress
 local LINKED_KEYWORD_TIMING = DebuffDurationRing and DebuffDurationRing.linked_keyword_timing
+local DebuffStats = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/debuff_stats")
+local DebuffNames = mod:io_dofile("enemies_improved/scripts/mods/enemies_improved/utils/debuff_names")
 
 -----------------------------------------------------------------------
 -- Cached settings
@@ -164,6 +164,7 @@ template.create_widget_defintion = function(template, scenegraph_id)
 		local ring_id = "debuff_duration_ring_" .. i
 		local stack_text_id = "stack_counter_" .. i
 		local name_text_id = "debuff_name_" .. i
+		local name_slot = i
 		local icon_size = 27 * fs.debuff_icon_scale * fs.text_scale
 		local ring_scale = icon_size > 0 and (icon_size + RING_MARGIN * fs.text_scale) / icon_size or 1
 
@@ -324,14 +325,20 @@ template.create_widget_defintion = function(template, scenegraph_id)
 			style_id = name_text_id,
 			value_id = name_text_id,
 			visibility_function = function(content, style)
-				if fs.debuff_horizontal then
-					return false
-				end
 				if not fs.debuff_names then
 					return false
 				end
 				local v = content[name_text_id]
-				return content.dbf_built and v ~= nil and v ~= ""
+
+				if not content.dbf_built or v == nil or v == "" then
+					return false
+				end
+
+				if fs.debuff_names_list then
+					return (fs.split_debuff_types and name_slot == 2) or name_slot == 1
+				end
+
+				return not fs.debuff_horizontal
 			end,
 		}
 
@@ -414,40 +421,6 @@ end
 	dbg_a = current_stat_buffs
 end)]]
 
--- Calculate the stack buff percentage (Clamped to nearest 10 if close enough due to rounding)
-local function calc_stack_buff_percentage(val, stacks, stat_name)
-	local stat_buff_type = stat_buff_types[stat_name]
-	local perc = 0
-
-	if stat_buff_type == "multiplicative_multiplier" then
-		perc = (val ^ stacks - 1) * 100
-	elseif stat_buff_type == "additive_multiplier" then
-		perc = (val * stacks) * 100
-	end
-
-	local nearest = math_floor((perc + 5) / 10) * 10
-	if math.abs(perc - nearest) <= 1 then
-		perc = nearest
-	end
-
-	return math_floor(perc * 10 + 0.5) * 0.1
-end
-
-local function best_stat_buff_percentage(stat_buffs, stacks)
-	local best = nil
-	for stat_name, val in next, stat_buffs do
-		if stat_name and val then
-			local perc = calc_stack_buff_percentage(val, stacks, stat_name)
-			if perc ~= 0 then
-				if not best or math.abs(perc) > math.abs(best) then
-					best = perc
-				end
-			end
-		end
-	end
-	return best
-end
-
 local function find_dauntless_banner_unit(template_context)
 	local owner_unit = template_context.owner_unit
 	local unit = template_context.unit
@@ -515,54 +488,6 @@ local function resolve_conditional_switch_stat_buffs(buff, template)
 	return switch_stat_buffs[index]
 end
 
-local function collect_source_contributions(entry)
-	local contributions = {}
-	if entry.stat_buffs then
-		for stat_name, val in pairs(entry.stat_buffs) do
-			if stat_name and val then
-				local stat_buff_type = stat_buff_types[stat_name]
-				local effective_stacks = math.min(entry.stacks or 1, entry.max_stacks or math.huge)
-				if stat_buff_type == "multiplicative_multiplier" then
-					contributions[stat_name] = (contributions[stat_name] or 1) * (val ^ effective_stacks)
-				elseif stat_buff_type == "additive_multiplier" then
-					contributions[stat_name] = (contributions[stat_name] or 0) + val * effective_stacks
-				end
-			end
-		end
-	end
-	if entry.conditional_stat_buffs then
-		for stat_name, val in pairs(entry.conditional_stat_buffs) do
-			if stat_name and val then
-				local stat_buff_type = stat_buff_types[stat_name]
-				local effective_stacks = math.min(entry.stacks or 1, entry.max_stacks or math.huge)
-				if stat_buff_type == "multiplicative_multiplier" then
-					contributions[stat_name] = (contributions[stat_name] or 1) * (val ^ effective_stacks)
-				elseif stat_buff_type == "additive_multiplier" then
-					contributions[stat_name] = (contributions[stat_name] or 0) + val * effective_stacks
-				end
-			end
-		end
-	end
-	return contributions
-end
-
-local function merge_source_contributions(aggregate, entry)
-	local contributions = collect_source_contributions(entry)
-	local rep_stat, rep_value
-	for stat_name, value in pairs(contributions) do
-		if not rep_stat or math.abs(value) > math.abs(rep_value) then
-			rep_stat, rep_value = stat_name, value
-		end
-	end
-	if rep_stat and rep_value then
-		if stat_buff_types[rep_stat] == "multiplicative_multiplier" then
-			aggregate[rep_stat] = (aggregate[rep_stat] or 1) * rep_value
-		else
-			aggregate[rep_stat] = (aggregate[rep_stat] or 0) + rep_value
-		end
-	end
-end
-
 -----------------------------------------------------------------------
 -- Update function
 -----------------------------------------------------------------------
@@ -582,7 +507,7 @@ local function layout_rows(widget, scale, dt, ctx)
 	-------------------------------------------------------------------
 	-- COMBINE SAME ICONS AND CALCULATE COMBINED STACKS/PERCENTAGE
 	-------------------------------------------------------------------
-	if fs.debuffs_combine and active_count > 1 then
+	if (fs.debuffs_combine or fs.debuff_group_by == "applied_stats") and active_count > 1 then
 		local combined_count = 0
 
 		widget._combined = widget._combined or {}
@@ -607,13 +532,14 @@ local function layout_rows(widget, scale, dt, ctx)
 			local def_style = debuff_style(name)
 			local icon = (def_style and def_style.icon) or name
 			local debuff_type = entry.type
+			local group_key = DebuffStats.group_key(entry, icon)
 
 			local existing
 
 			if debuff_type == "dot" then
-				existing = grouped_dot_map[icon]
+				existing = grouped_dot_map[group_key]
 			elseif debuff_type == "utility" or debuff_type == "buff" then
-				existing = grouped_utility_map[icon]
+				existing = grouped_utility_map[group_key]
 			end
 
 			if existing then
@@ -648,8 +574,10 @@ local function layout_rows(widget, scale, dt, ctx)
 					end
 				end
 
+				existing._stats = existing._stats or {}
+				DebuffStats.add_entry(existing._stats, entry, false)
 				existing._stat_contributions = existing._stat_contributions or {}
-				merge_source_contributions(existing._stat_contributions, entry)
+				DebuffStats.add_entry(existing._stat_contributions, entry, true)
 			else
 				combined_count = combined_count + 1
 
@@ -666,15 +594,17 @@ local function layout_rows(widget, scale, dt, ctx)
 					type = debuff_type,
 				}
 
+				new_entry._stats = {}
+				DebuffStats.add_entry(new_entry._stats, entry, false)
 				new_entry._stat_contributions = {}
-				merge_source_contributions(new_entry._stat_contributions, entry)
+				DebuffStats.add_entry(new_entry._stat_contributions, entry, true)
 
 				combined[combined_count] = new_entry
 
 				if debuff_type == "dot" then
-					grouped_dot_map[icon] = new_entry
+					grouped_dot_map[group_key] = new_entry
 				elseif debuff_type == "utility" or debuff_type == "buff" then
-					grouped_utility_map[icon] = new_entry
+					grouped_utility_map[group_key] = new_entry
 				end
 			end
 		end
@@ -755,6 +685,144 @@ local function layout_rows(widget, scale, dt, ctx)
 			end
 			widget._smoothed_body_offset_y = _body_screen_offset_y
 		end
+	end
+
+	local function list_y_base(debuff_type)
+		local y_base = 1
+
+		if show_on_body then
+			if _body_screen_offset_y then
+				y_base = _body_screen_offset_y
+			else
+				y_base = -(content.breed and content.breed.base_height or 1) * 20 * fs.text_scale
+			end
+
+			if split_debuff_types then
+				if debuff_type == "dot" then
+					y_base = y_base
+				else
+					if fs.debuff_horizontal then
+						y_base = y_base + (calculate_icon_size() * fs.text_scale)
+					else
+						y_base = y_base + (calculate_icon_size() * 2 * fs.text_scale)
+					end
+				end
+			end
+
+			y_base = y_base * debuff_y_offset
+		else
+			if split_debuff_types then
+				if debuff_type == "dot" then
+					if fs.healthbar_enable and fs.hb_text_top_left_01 == "nothing" then
+						y_base = (-hb_size_height - 16) * fs.text_scale
+					elseif fs.healthbar_enable then
+						y_base = (-hb_size_height - 40) * fs.text_scale
+					else
+						y_base = y_base * fs.text_scale
+					end
+				else
+					if
+						fs.healthbar_enable
+						and fs.hb_text_bottom_left_02 == "nothing"
+						and fs.hb_text_bottom_left_01 == "nothing"
+					then
+						y_base = (hb_size_height + 16) * fs.text_scale
+					elseif
+						fs.healthbar_enable
+						and fs.hb_text_bottom_left_02 == "nothing"
+						and fs.hb_text_bottom_left_01 ~= "nothing"
+					then
+						y_base = (hb_size_height + 40) * fs.text_scale
+					else
+						y_base = (calculate_icon_size() * 2) * fs.text_scale
+					end
+				end
+			else
+				if fs.healthbar_enable and fs.hb_text_top_left_01 == "nothing" then
+					y_base = (-hb_size_height - 16) * fs.text_scale
+				else
+					y_base = (-hb_size_height - 34) * fs.text_scale
+				end
+			end
+		end
+
+		if
+			split_debuff_types
+			and debuff_type ~= "dot"
+			and fs.hb_damage_number_type == "readable"
+			and mod.num_damage_numbers
+			and mod.num_damage_numbers > 0
+		then
+			y_base = y_base + 16 * debuff_y_offset
+		end
+
+		return y_base
+	end
+
+	if fs.debuff_names_list then
+		local first_text, second_text = DebuffNames.build_lists(active, active_count, split_debuff_types)
+		local list_scale = scale or 1
+		local text_scale = fs.text_scale or 1
+
+		content.draw_dbf = active_count > 0 and ctx.draw == true
+		content.dbf_built = content.draw_dbf
+
+		for i = 1, max_rows do
+			content["debuff_icon_" .. i] = nil
+			content["stack_counter_" .. i] = ""
+			content["debuff_name_" .. i] = ""
+
+			local ring_style = widget.style["debuff_duration_ring_" .. i]
+
+			if ring_style then
+				ring_style.progress = 0
+			end
+		end
+
+		local name_anchor_style = widget.style.debuff_name_1
+		local shared_x = (name_anchor_style and name_anchor_style.default_offset[1]) or (name_x + base_offset)
+		local shared_alignment = "left"
+		local shared_text_alignment = "left"
+
+		local function position_list(slot, list_text, y_base)
+			if list_text == "" then
+				return
+			end
+
+			local list_style = widget.style["debuff_name_" .. slot]
+
+			if not list_style then
+				return
+			end
+
+			list_style.default_font_size = (fs.debuff_names_font_size or 16) * text_scale
+			list_style.default_size[1] = (name_anchor_style and name_anchor_style.default_size[1])
+				or ((name_x * 2) * text_scale)
+			list_style.default_size[2] = (name_anchor_style and name_anchor_style.default_size[2]) or 22
+			list_style.font_size = list_style.default_font_size * list_scale
+			list_style.size[1] = list_style.default_size[1] * list_scale
+			list_style.size[2] = list_style.default_size[2] * list_scale
+			list_style.default_offset[1] = shared_x
+			list_style.default_offset[2] = y_base
+			list_style.offset[1] = math.floor(list_style.default_offset[1] * list_scale)
+			list_style.offset[2] = math.floor(list_style.default_offset[2] * list_scale)
+			list_style.horizontal_alignment = shared_alignment
+			list_style.text_horizontal_alignment = shared_text_alignment
+			list_style.truncated = true
+			list_style.max_lines = 1
+		end
+
+		if split_debuff_types then
+			content.debuff_name_1 = first_text
+			content.debuff_name_2 = second_text
+			position_list(1, first_text, list_y_base("dot"))
+			position_list(2, second_text, list_y_base("utility"))
+		else
+			content.debuff_name_1 = first_text
+			position_list(1, first_text, list_y_base(nil))
+		end
+
+		return
 	end
 
 	-------------------------------------------------------------------
@@ -1184,31 +1252,12 @@ local function layout_rows(widget, scale, dt, ctx)
 				-- Add percentage text
 				local stack_buff_percentage = ""
 
-				if debuff.combined and debuff._stat_contributions then
-					local total_perc = 0
-					for stat_name, contrib in pairs(debuff._stat_contributions) do
-						if stat_name and contrib then
-							local stat_buff_type = stat_buff_types[stat_name]
-							local raw = 0
-							if stat_buff_type == "multiplicative_multiplier" then
-								raw = (contrib - 1) * 100
-							elseif stat_buff_type == "additive_multiplier" then
-								raw = contrib * 100
-							end
-							local nearest = math_floor((raw + 5) / 10) * 10
-							if math.abs(raw - nearest) <= 1 then
-								raw = nearest
-							end
-							total_perc = total_perc + math_floor(raw * 10 + 0.5) * 0.1
-						end
-					end
-					if total_perc ~= 0 then
-						stack_buff_percentage = total_perc
-					end
+				if debuff.combined then
+					stack_buff_percentage = DebuffStats.combined_percentage(debuff) or ""
 				elseif stat_buffs then
-					stack_buff_percentage = best_stat_buff_percentage(stat_buffs, stacks) or ""
+					stack_buff_percentage = DebuffStats.best_percentage(stat_buffs, stacks) or ""
 				elseif conditional_stat_buffs then
-					stack_buff_percentage = best_stat_buff_percentage(conditional_stat_buffs, stacks) or ""
+					stack_buff_percentage = DebuffStats.best_percentage(conditional_stat_buffs, stacks) or ""
 				end
 
 				-- Update stack text
@@ -1237,17 +1286,23 @@ local function layout_rows(widget, scale, dt, ctx)
 					if state.name_visible and name_text_style then
 						local loc = ""
 
-						if fs.debuffs_abrv then
+						if fs.debuffs_abrv == "text_abrv" then
 							loc = mod.custom_localize(name .. "_abrv")
+						elseif fs.debuffs_abrv == "stats_only" then
+							loc = DebuffStats.format_stats(debuff)
 						else
 							loc = mod.custom_localize(name)
 						end
 
 						if loc == "" or loc == nil or string.starts(tostring(loc), "<") then
-							loc = mod.custom_localize(name)
+							if fs.debuffs_abrv == "stats_only" then
+								loc = DebuffStats.short_name(name)
+							else
+								loc = mod.custom_localize(name)
+							end
 						end
 
-						if debuff.combined then
+						if debuff.combined and fs.debuffs_abrv ~= "stats_only" then
 							loc = string.gsub(loc, "%s*%b()%s*", "")
 							loc = string.gsub(loc, "%s+$", "")
 						end
@@ -1792,8 +1847,15 @@ template.update_function = function(parent, ui_renderer, widget, marker, templat
 	end
 
 	for i = active_count + 1, #active do
-		active_pool[#active_pool + 1] = active[i]
+		local pooled_entry = active[i]
+
+		DebuffStats.reset_entry(pooled_entry)
+		active_pool[#active_pool + 1] = pooled_entry
 		active[i] = nil
+	end
+
+	for i = 1, active_count do
+		DebuffStats.cache_stats(active[i])
 	end
 
 	layout_ctx.breed = content.breed
